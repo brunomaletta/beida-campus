@@ -66,3 +66,22 @@ export function closest(root,ray,limit=Infinity){
  if(root)visit(root)
  return object?{object,distance}:null
 }
+
+// Run only on selection or a preset change. In a tight courtyard a low
+// elevation can show the back of a neighbour instead of the requested hall.
+export function inspectionView(root,place,aspect,yaw,pitch){
+ const [x,z]=place.center,alt=place.height*.45
+ const dist=Math.max(3.15*place.radius+7,place.height*2.1+place.radius,
+   2.75*place.radius/aspect)
+ const target=new T.Vector3(x,place.datum+alt,z)
+ const ray=new T.Ray()
+ while(pitch<.92){
+   const run=dist*Math.cos(pitch)
+   ray.origin.set(x-run*Math.sin(yaw),target.y+dist*Math.sin(pitch),z+run*Math.cos(yaw))
+   ray.direction.subVectors(target,ray.origin).normalize()
+   const hit=closest(root,ray,dist)
+   if(!hit||hit.object.userData.place===place||hit.distance>dist-.24*place.radius)break
+   pitch+=.085
+ }
+ return {x,z,dist,yaw,pitch,alt}
+}

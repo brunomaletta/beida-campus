@@ -56,7 +56,9 @@ export function motion(){
   const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.45))
   // Sweep each axis separately so forward motion against a wall still allows strafing.
   function tryMove(x,z){
-    const floor=d.support(x,z)
+    const floor=d.support(x,z,s.alt-eye)
+    const ceiling=d.ceiling?.(x,z)??Infinity
+    if(s.alt>ceiling&&s.alt-eye<ceiling)return
     const onLand=Number.isFinite(floor)
     if(!onLand&&(!s.flying||s.alt<eye+.25))return
     if(onLand&&floor>s.alt-eye+.37)return
@@ -82,7 +84,8 @@ export function motion(){
    const sprint=run||keys.has('r')
    const speed=(s.flying?flySpeed:s.sneak?1.35:4.32)*(sprint&&!s.sneak?(s.flying?2.1:1.55):1)
    const v=dt*speed/Math.max(1,Math.hypot(h,f))
-   const floor=d.support(s.x,s.z)
+   const floor=d.support(s.x,s.z,s.alt-eye)
+   const ceiling=d.ceiling?.(s.x,s.z)??Infinity
    if(!Number.isFinite(floor)&&!s.flying){
      // A landing above open water or outside the modeled site returns to shore.
      const [x,z]=d.clear(s.x,s.z)
@@ -102,6 +105,10 @@ export function motion(){
      s.vy=(s.vy||0)-(s.fallFromFlight?flightExitGravity:gravity)*dt
      s.alt+=s.vy*dt
      if(s.alt<=base){s.alt=base;s.vy=0;s.fallFromFlight=false}
+   }
+   if(alt-eye<ceiling&&s.alt>ceiling){
+     s.alt=ceiling
+     s.vy=Math.min(0,s.vy)
    }
    if(h||f)move(s,d,h*v,f*v)
    return {changed:!!(h||f||alt!==s.alt||sneak!==s.sneak||was!==s.flying),toggled:was!==s.flying}

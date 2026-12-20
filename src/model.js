@@ -1,3 +1,4 @@
+import {roofFrame} from './architecture.js'
 import {localInstances} from './instances.js'
 import {surface,closest,sceneIndex} from './sight.js'
 import {eastLibrary,inPlaza} from './library.js'
@@ -46,25 +47,36 @@ function facade(style,hue){
   ['#c47b5e','#f4dec0','#fff5de','#37566a'],
   ['#baafa2','#d8d1bf','#803e32','#3d596d'],
   ['#ae6b54','#c8916e','#faf0d7','#344e5b'],
-  ['#eee4d4','#f7f0dc','#f9f4e3','#578397']
+  ['#eee4d4','#f7f0dc','#f9f4e3','#578397'],
+  ['#999894','#c6bca7','#732d22','#354e58'],
+  ['#e9e4d6','#cec8b8','#883a2a','#324b52'],
+  ['#ced8d6','#e7edec','#e2edeb','#799ba1'],
+  ['#d7cfbf','#e7e2d9','#f4f0e5','#45616c'],
+  ['#c2b4a6','#d9ccae','#d8ac63','#41566c']
  ][style]
  g.fillStyle=hue||stone;g.fillRect(0,0,1024,512)
  const rand=seeded(344)
+ if(style===5){
+   for(let y=0;y<512;y+=6)for(let x=-9*(y%12===0);x<1024;x+=18){
+     g.fillStyle=rand()<.5?'#433a321a':'#fffce912'
+     g.fillRect(x,y,17,5)
+   }
+ }
  for(let j=0;j<2;j++){
   let y=j*256
   g.fillStyle=band;g.fillRect(0,y,1024,style===0?31:16)
   g.fillStyle='#44271342';g.fillRect(0,y+12,1024,9)
   for(let i=0;i<8;i++){
-   let x=i*128,w=style===4?112:style===0?100:80
+   let x=i*128,w=style===7?124:style===4?112:style===0?100:80
    x+=(128-w)/2
-   let h=style===4?190:143,v=y+(style===4?32:56)
+   let h=style===7?244:style===4?190:style>=5?171:143,v=y+(style===7?5:style===4?32:style>=5?39:56)
    g.fillStyle='#4e443d75';g.fillRect(x-5,v-4,w+10,h+12)
    g.fillStyle=frame;g.fillRect(x-2,v-2,w+4,h+6)
    let b=g.createLinearGradient(0,v,0,v+h)
    b.addColorStop(0,'#273947');b.addColorStop(.2,glass)
    b.addColorStop(1,rand()<.3?'#567586':'#819fa4')
    g.fillStyle=b;g.fillRect(x+2,v+4,w-4,h-2)
-   if(rand()<.52){
+   if(style!==7&&rand()<.52){
     g.fillStyle=rand()<.5?'#e9d0b39c':'#c4c3b7a1'
     g.fillRect(x+3,v+4,w-6,rand()*h*.68)
    }
@@ -77,6 +89,11 @@ function facade(style,hue){
    }
    g.fillStyle=frame;g.fillRect(x,v+h*.29,w,4);g.fillRect(x+w/2-1,v,3,h)
    g.fillStyle=band;g.fillRect(x-5,v+h+3,w+10,6)
+   if(style===5||style===6){
+     g.fillStyle=frame
+     for(const r of [.25,.75])g.fillRect(x+w*r-1.5,v,3,h)
+     g.fillRect(x,v+h*.77,w,3)
+   }
    if(style===1||style===3){
      g.fillStyle='#79554c';g.fillRect(x-6,v+h+10,w+12,5)
      for(let k=0;k<w;k+=9)g.fillRect(x+k,v+h-10,2,22)
@@ -174,10 +191,11 @@ export function model(d,scene){
    const p=volume.poly,isLib=b.yanyuanLibrary
    const highHall=d.isNew&&[27,28,51].includes(b.number)
    const arena=volume.roof==='arena'
-   const traditional=volume.roof&&volume.roof!=='flat'&&!arena
+   const traditional=volume.roof&&!['flat','glass','arch','canopy'].includes(volume.roof)&&!arena
    const hue=volume.wallColor||b.wallColor
-   const style=arena?4:hue==='grey'?2:hue==='#fff0b8'?0:hue?3:isLib?0:d.isOld?(b.name==='Library'?0:3):
-     b.dorm?(d.isNew?0:1):traditional?(b.center[1]<40?3:2):highHall?0:b.kind==='office'?4:0
+   const treatment={brick:5,light:4,apartment:8,warm:9,colonnade:6,gallery:5,glass:7,red:3}[volume.facade]
+   const style=treatment??(arena?4:hue==='grey'?2:hue==='#fff0b8'?0:hue?3:isLib?0:d.isOld?(b.name==='Library'?0:3):
+     b.dorm?(d.isNew?0:1):traditional?(b.center[1]<40?3:2):highHall?0:b.kind==='office'?4:0)
    const h=b.datum+volume.wall,rise=volume.rise
    const wallHeight=volume.wall-volume.min
    const floors=isLib?(volume.min?1:4):volume.levels
@@ -186,7 +204,7 @@ export function model(d,scene){
    const roof=color?new T.Color(color).getHex():traditional?0x545b60:d.isOld?0x874431:0xaaa9a1
    if(rise>0){
      let cap=roofGeometry(volume,h,isLib),mesh
-     if(cap)mesh=addSurface(cap,isLib&&volume.roof!=='dome'?courses:tileMat,b)
+     if(cap)mesh=addSurface(cap,cap.attributes.uv&&volume.roof!=='dome'&&courses?courses:tileMat,b)
      else{
        const plan=new T.Shape(p.map(q=>new T.Vector2(...q)))
        plan.holes=(volume.courts||[]).map(r=>new T.Path(r.map(q=>new T.Vector2(...q))))
@@ -196,6 +214,24 @@ export function model(d,scene){
        mesh=addSurface(cap,roofMat.get(roof),b)
      }
      volume.surface=roofSurface(mesh,volume,b)
+   }
+   if(volume.open){
+     const pavilion=volume.roof==='tiered'
+     for(const {x,z,r,a} of b.posts){
+       const y=d.ground(x,z),w=2*r
+       box(x,(h+y)/2,z,w,h-y,w,pavilion?0x9a3729:0xdcdedb,a)
+       box(x,y+.18,z,w+.22,.36,w+.22,0x91887b,a)
+       if(pavilion){
+         box(x,h-.52,z,.82,.25,.82,0x1e5d58,a)
+         box(x,h-.72,z,.62,.14,.62,0xcfaa6f,a)
+       }
+     }
+     const f=roofFrame(p)
+     for(const sign of [-1,1]){
+       const off=sign*(f.d/2-(pavilion?.8:.42))
+       box(f.x-Math.sin(f.a)*off,h-.27,f.z+Math.cos(f.a)*off,f.w,pavilion?.46:.19,.3,pavilion?0x8e362a:0xc8cdcc,f.a)
+     }
+     return
    }
    if(wallHeight<=.01)return
    const wall=[],uv=[],pts=p.map(([x,z])=>new T.Vector2(x,z))
@@ -211,9 +247,48 @@ export function model(d,scene){
        wall.push(x,bottom,z,x,h,z,u,h,v, x,bottom,z,u,h,v,u,bottom,v)
        uv.push(l,1-t,l,1,0,1, l,1-t,0,1,0,1-t)
        box(mx,h-.12,mz,len+.3,.54,traditional?1.75:.67,traditional?0x732d23:0xf4ebd5,a)
-       box(mx,h+.18,mz,len+.4,.32,traditional?2.24:.41,traditional?roof:0xe2d7be,a)
+       // Flared eaves already have a fascia. Keep the flat parapet below
+       // the tiles on shallow slopes to avoid a band cutting through them.
+       const flared=volume.roof==='tiered'||volume.roof==='pyramidal'&&p.length===8
+       if(!flared)box(mx,h+.18,mz,len+.4,.32,traditional?2.24:.41,traditional?roof:0xe2d7be,a)
        if(!volume.min)box(mx,(b.datum+bottom)/2+.4,mz,len+.12,b.datum-bottom+.84,.41,0xa29887,a)
        if(floors>1&&(style===0||style===4||style===2))box(mx,h-floor*.97,mz,len+.2,.33,.58,0xeee6d6,a)
+       if(volume.facade==='glass'){
+         const bays=Math.ceil(len/1.65)
+         for(let k=0;k<bays;k++){
+           box(x+k*len/bays*co,h-wallHeight/2,z+k*len/bays*si,.09,wallHeight,.14,0xdce6e6,a)
+         }
+       }
+       if((volume.facade==='colonnade'||volume.facade==='gallery')&&len>7){
+         const wide=volume.facade==='colonnade',depth=wide?.8:.51
+         const count=Math.max(2,Math.round(len/(wide?5.1:4)))
+         for(let j=0;j<=count;j++){
+           const t=.45+j*(len-.9)/count
+           const px=x+co*t+nx*depth,pz=z+si*t+nz*depth
+           if(b.doors.some(q=>Math.hypot(q.x-px,q.z-pz)<q.width*.5+.4))continue
+           const w=wide?.48:.32
+           box(px,h-wallHeight/2,pz,w,wallHeight,w,0x903528,a)
+           box(px,h-wallHeight+.33,pz,w+.21,.66,w+.21,0xbeb7a9,a)
+           box(px,h-.53,pz,w+.44,.3,w+.48,0x30594f,a)
+         }
+         box(mx+nx*depth,h-.32,mz+nz*depth,len,.43,.7,0x295b54,a)
+         box(mx+nx*depth,h-.49,mz+nz*depth,len,.074,.74,0xd9ad68,a)
+       }
+       // Deep apartment balcony bands on the long elevations. Use shared
+       // boxes for the ledges and white partitions, never one mesh per rail.
+       if(volume.balcony&&len>23&&(style===8?nz>.75:Math.abs(nz)>.75)){
+         const count=Math.round(len/3.33)
+         for(let j=1;j<floors;j++){
+           const y=h-j*floor
+           box(mx+nx*.64,y,mz+nz*.64,len,.16,1.32,0xe3dfd4,a)
+           box(mx+nx*1.24,y+.51,mz+nz*1.24,len,.93,.14,0xb8b8b2,a)
+           box(mx+nx*1.24,y+1,mz+nz*1.24,len,.11,.18,0xf6f3e9,a)
+         }
+         for(let j=0;j<=count;j+=2){
+           const t=Math.max(.08,Math.min(len-.08,j*len/count))
+           box(x+co*t+nx*.62,h-(wallHeight-floor)/2,z+si*t+nz*.62,.19,wallHeight-floor,1.32,0xe5e1d8,a)
+         }
+       }
        if(arena&&len>5){
          const count=Math.max(1,Math.round(len/7.7))
          for(let k=0;k<count;k++){
@@ -249,6 +324,7 @@ export function model(d,scene){
  for(const b of d.buildings){
    if(b.boya){addSurface(boyaGeometry(b),courses,b);continue}
    for(const part of b.solids)structure(b,part)
+   if(b.posts)continue
    for(const door of b.doors){
      if(b.yanyuanLibrary&&inPlaza(door.x,door.z))continue
      doorFrame(box,b,d,door)

@@ -75,14 +75,55 @@ for (const campus of ['yanyuan','new','200']) {
    }
    for(const poly of b.rings){
      const [a,z]=poly[0]
-     assert.ok(d.blocked(a,z),b.name)
+     if(!b.posts)assert.ok(d.blocked(a,z),b.name)
+     else{
+       const [x,y]=b.center
+       assert.equal(d.blocked(x,y),false,b.name+' has space between the supports')
+       for(const post of b.posts)assert.equal(d.blocked(post.x,post.z),true,'Solid column')
+       assert.ok(d.ceiling(x,y)>eye,'Enough clearance to walk under roof')
+       const player={x,z:y,yaw:0,alt:eye,vy:0,mode:'explore',flying:false}
+       const controls=motion()
+       controls.down(player,'f',1000)
+       controls.down(player,' ',1001)
+       for(let i=0;i<30;i++)controls.update(player,d,1/60,32)
+       assert.ok(player.alt<=d.ceiling(x,y),'Stay under open roof on ascent')
+       controls.release()
+       Object.assign(player,{alt:eye+b.height+12,flying:false,vy:0})
+       for(let i=0;i<120;i++)controls.update(player,d,1/60,32)
+       assert.ok(player.alt>eye+b.height,'Land on roof from above')
+     }
      assert.equal(d.blocked(a,z,100),false,b.name)
    }
  }
  assert.ok(d.landmarks.every(Boolean))
+ if(!d.isMain)assert.ok(!d.places.some(p=>p.comparisons?.length))
  if(d.isMain){
    assert.equal(d.buildings.filter(b=>b.doors.length).length,54)
    assert.equal(d.buildings.flatMap(b=>b.doors).length,77)
+   const paired=d.buildings.filter(b=>b.comparisons.length)
+   assert.equal(paired.length,221)
+   assert.equal(paired.filter(b=>b.comparisons.length===3).length,4)
+   assert.equal(paired.filter(b=>b.comparisons[0].label==='Complex').length,4)
+   assert.equal(new Set(paired.flatMap(b=>b.comparisons.map(l=>l.url))).size,225)
+   assert.equal(building(3249649).comparisons[0].url,'https://sldyns.github.io/PKU-3D/?view=campus&place=1')
+   assert.equal(building(240825562).comparisons[0].url,'https://sldyns.github.io/PKU-3D/?view=campus&place=96')
+   assert.equal(building(1569631204).comparisons.length,0)
+   assert.equal(building(226704221).floors,2)
+   assert.equal(building(226704234).floors,3)
+   assert.equal(building(3249764).floors,6)
+   assert.equal(building(986745066).floors,1)
+   assert.equal(building(986745065).floors,2)
+   assert.equal(building(986745065).levelSource,false)
+   assert.equal(building(240832238).height,16.8)
+   assert.equal(building(240832238).measured,false)
+   assert.equal(d.buildings.filter(b=>b.posts).length,6)
+   for(let id=12815350;id<=12815355;id++){
+     const hall=building(id)
+     assert.equal(hall.floors,3)
+     assert.equal(hall.height,13)
+     assert.equal(hall.base.wall,9.6)
+     assert.equal(hall.measured,false)
+   }
    const library=building(3249649)
    assert.equal(library.parts.length,6)
    assert.equal(library.base.height,20)
@@ -235,7 +276,7 @@ for(const campus of ['yanyuan','new','200']){
 }
 
 import {boyaGeometry,tiers} from './src/boya.js'
-import {sceneIndex,surface,closest} from './src/sight.js'
+import {sceneIndex,surface,closest,inspectionView} from './src/sight.js'
 import {BoxGeometry,DoubleSide,Mesh,MeshBasicMaterial,Raycaster} from 'three'
 
 // The structural envelope stays nearly vertical. The eaves tilt up at
@@ -279,3 +320,15 @@ for(let i=0;i<35;i++){
 assert.ok(hits>90)
 assert.equal(surface(gate),surface(gate))
 console.log('Boya silhouette, library geometry and 140 sightline checks passed')
+
+// A preset should see past nearby roofs without changing the yaw.
+const testHall={center:[0,0],datum:0,height:14,radius:26}
+const neighbor=new Mesh(new BoxGeometry(44,22,15),mat)
+neighbor.position.set(0,11,45)
+const neighbors=sceneIndex([neighbor])
+const view=inspectionView(neighbors,testHall,1.5,0,.17)
+assert.ok(view.pitch>.17&&view.pitch<1)
+assert.equal(view.yaw,0)
+assert.equal(inspectionView(neighbors,testHall,1.5,Math.PI,.17).pitch,.17)
+assert.ok(inspectionView(neighbors,testHall,.45,0,.17).dist>view.dist)
+console.log('Building comparisons, underpasses and camera clearance passed')

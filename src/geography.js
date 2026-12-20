@@ -1,6 +1,8 @@
+import {exterior} from './yanyuan-buildings.js'
+import {comparison} from './comparison.js'
 import {records,courtyards} from './records.js'
 import {plazaHeight,plazaPoint} from './library.js'
-import {architecture,pathDoors} from './architecture.js'
+import {architecture,pathDoors,supportsFor} from './architecture.js'
 import {gates} from './entrances.js'
 import yanyuan from './yan.json'
 import mainNature from './yan-nature.json'
@@ -44,9 +46,10 @@ export function geography(campus){
    const estimate=b.height?Math.max(1,Math.round(b.height/3.8)):b.roof||b.center[1]<-40?1:b.kind==='apartments'?6:3
    const record=records[b.id]
    const courtyard=courtyards.has(b.id)
-   const spec=record?{...b,...record}:courtyard?{...b,roof:'gabled',wallColor:'grey'}:b
+   const review=isMain?exterior(b.id):null
+   const spec={...b,...(courtyard?{roof:'gabled',wallColor:'grey'}:record),...review}
    const floors=spec.levels||(courtyard?1:isMain?estimate:(isOld?oldFloors:newFloors)[i])
-   const dorm=(b.name.startsWith('Residence')&&!record&&!courtyard)||b.kind==='dormitory'||(isNew&&i>=1&&i<=12)
+   const dorm=review?.dorm||(b.name.startsWith('Residence')&&!record&&!courtyard)||b.kind==='dormitory'||(isNew&&i>=1&&i<=12)
    const high=isNew&&[27,49,53].includes(i)
    const pitched=spec.roof&&spec.roof!=='flat'||b.parts?.some(p=>p.roof&&p.rise)
    const story=b.id===1013065599?4.8:high?5.6:dorm?3.18:isOld?3.65:isMain&&pitched?3.5:4.05
@@ -57,10 +60,10 @@ export function geography(campus){
    const radius=Math.max(...pts.map(p=>distance(p,b.center)))
    const datum=Math.max(...pts.map(p=>ground(...p)))
    const height=highest.height,top=datum+height
-   const knownHeight=highest.id===b.id?spec.height:b.parts.find(p=>p.id===highest.id)?.height
+   const knownHeight=highest.id===b.id?(review?.height?0:spec.height):b.parts.find(p=>p.id===highest.id)?.height
    const aboveGround=Math.max(spec.levels||0,...(b.parts||[]).map(p=>p.levels))
    const stories=aboveGround||floors
-   const source=b.id===33457546?'Roof structure report':record?.height?'PKU project notice':b.id===240825562?'PKU heritage record':knownHeight?'Mapped height':'Estimated height'
+   const source=review?.reported?'Height reported via PKU-3D':b.id===33457546?'Roof structure report':record?.height?'PKU project notice':b.id===240825562?'PKU heritage record':knownHeight?'Mapped height':'Estimated height'
    function supportAt(x,z){
     if(b.id===240825562||(!parts.length&&!base.rise))return height
     let peak=0
@@ -71,11 +74,15 @@ export function geography(campus){
    }
    const doors=findDoors(b.poly)
    const yaw=doors.length?Math.atan2(-doors[0].nx,doors[0].nz):0
-   return {...b,doors,yaw,key:'b'+i,number:i,name:b.name||'Building '+(i+1),floors:stories,levelSource:aboveGround>0&&!record?.complex,height,measured:!!knownHeight,source,solids,parts,base,datum,supportAt,xinyanLibrary,yanyuanLibrary,rings,top,radius,dorm,icon:dorm?'bed':b.name==='Library'?'book':b.name.includes('Dining')?'food':'building'}
+   const fallback='Building '+(i+1)
+   const name=review?.label?review.label+' · '+(i+1):spec.name||fallback
+   const alias=name!==b.name?[b.name,fallback].filter(Boolean).join(' '):''
+   return {...b,alias,zh:spec.zh,posts:base.open?supportsFor(base):null,doors,yaw,key:'b'+i,number:i,name,floors:stories,levelSource:aboveGround>0&&!record?.complex&&!review?.levels,height,reviewed:!!(review&&(review.roof||review.height||review.levels||review.facade||review.curved)),measured:!!knownHeight,source,solids,parts,base,datum,supportAt,xinyanLibrary,yanyuanLibrary,rings,top,radius,dorm,icon:dorm?'bed':b.name==='Library'?'book':b.name.includes('Dining')?'food':'building'}
  })
  const sports=(key,name,zh,x,z,icon,radius)=>({key,name,zh,center:[x,z],top:ground(x,z)+1,icon,radius})
  const entrances=gates(campus,ground)
  if(isMain){
+   for(const b of [...buildings,...entrances])b.comparisons=comparison(b)
    buildings.find(b=>b.id===33457546).yaw=-Math.PI/2
    const tower=buildings.find(b=>b.id===240825562)
    tower.alias='Boya Pagoda 博雅塔'
@@ -112,7 +119,12 @@ export function geography(campus){
  const waters=d.surfaces.filter(s=>['water','swimming_pool'].includes(s.kind))
  const bridges=d.roads.filter(r=>r.bridge)
  let frozen=false
- function support(x,z){
+ const open=buildings.filter(b=>b.posts)
+ function ceiling(x,z){
+   for(const b of open)if(inside(x,z,b.poly))return b.datum-ground(x,z)+b.base.wall-.56
+   return Infinity
+ }
+ function support(x,z,feet=0){
    if(!inside(x,z,d.edge)&&!entrances.some(g=>g.corridor(x,z)))return Infinity
    for(const g of entrances){
     const h=g.support(x,z)
@@ -122,13 +134,17 @@ export function geography(campus){
    let floor=isMain?plazaHeight(x,z):0
    for(const b of buildings){
     if(Math.abs(b.center[0]-x)>b.radius+1||Math.abs(b.center[1]-z)>b.radius+1)continue
+    if(b.posts&&feet<b.datum-ground(x,z)+b.base.wall-.56){
+      if(b.posts.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+.32))floor=Math.max(floor,b.top-ground(x,z))
+      continue
+    }
     if(b.courts?.some(r=>inside(x,z,r)&&!along(x,z,r,.56,true)))continue
     if(b.rings.some(r=>inside(x,z,r)||along(x,z,r,.56,true)))floor=Math.max(floor,b.datum+b.supportAt(x,z)-ground(x,z)+.25)
    }
    return floor
  }
  function blocked(x,z,y=0){
-   const h=support(x,z)
+   const h=support(x,z,y)
    return !Number.isFinite(h)?y<.25||Math.max(Math.abs(x),Math.abs(z))>(isOld?661:857):h>y
  }
  function clear(x,z,y=0){
@@ -157,7 +173,7 @@ export function geography(campus){
      break
    }
  }
- return {...d,buildings,entrances,campus,isOld,isMain,isNew,ground,nature,places,landmarks,support,blocked,clear,waters,bridges,
+ return {...d,buildings,entrances,campus,isOld,isMain,isNew,ground,nature,places,landmarks,support,ceiling,blocked,clear,waters,bridges,
    freeze(value){frozen=value},
    name:isMain?'Yanyuan':isOld?'Changping No. 200':'Xinyanyuan',zh:isMain?'燕园校区':isOld?'昌平校区 · 200号':'新燕园校区',
    home:isMain?[-52,-58,-.48,.75,730]:isOld?[6,20,.28,.76,525]:[55,-25,-.39,.72,600],

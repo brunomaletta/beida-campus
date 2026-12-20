@@ -11,7 +11,7 @@ function section(raw,defaults){
 }
 export function architecture(b,defaults){
  const base=section(b,defaults)
- const parts=(b.parts||[]).map(p=>section(p,{...defaults,levels:p.levels||(
+ const parts=(b.parts||[]).map(p=>section({facade:b.facade,curved:b.curved,...p},{...defaults,levels:p.levels||(
    p.height?Math.max(1,Math.round((p.height-(p.rise||0)-(p.minHeight||0))/defaults.story)):defaults.levels)}))
  const basePolys=b.rest||[{poly:b.poly,courts:b.courts}]
  const solids=[...basePolys,...b.annex.map(poly=>({poly}))].map(r=>({...base,...r,courts:r.courts||[]}))
@@ -64,4 +64,18 @@ export function pathDoors(roads){
    }
    return doors.sort((a,b)=>b.span-a.span)
  }
+}
+
+// Open-sided structures share the positions of the rendered columns with
+// the walking model. A pavilion has four posts and a shelter has several bays.
+export function supportsFor(p){
+ const f=roofFrame(p.poly),c=Math.cos(f.a),s=Math.sin(f.a)
+ const pavilion=p.roof==='tiered'
+ const n=pavilion?1:Math.ceil(f.w/5.8),inset=pavilion?.8:.42
+ const posts=[]
+ for(let i=0;i<=n;i++)for(const sign of [-1,1]){
+   const u=(i/n-.5)*(f.w-2*inset),v=sign*(f.d*.5-inset)
+   posts.push({x:f.x+c*u-s*v,z:f.z+s*u+c*v,a:f.a,r:pavilion?.26:.1})
+ }
+ return posts
 }

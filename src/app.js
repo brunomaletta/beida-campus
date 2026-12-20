@@ -1,4 +1,4 @@
-import {closest} from './sight.js'
+import {closest,inspectionView} from './sight.js'
 import * as T from 'three'
 import {clamp,geography,inside,distance,along} from './geography.js'
 import {beijing,clockText,sunAt,seasonAngle} from './clock.js'
@@ -104,7 +104,13 @@ function lighting(){
 function cameraUpdate(){
  const {mode,x,z,yaw,pitch,dist,alt}=state
  camera.fov=mode==='orbit'?53:72
- camera.updateProjectionMatrix()
+ // Keep the building in the visible area beside or above its card.
+ if(mode==='orbit'&&picked?.rings&&innerWidth<=760&&innerHeight>560)
+   camera.setViewOffset(innerWidth,innerHeight,0,Math.min(145,innerHeight*.17),innerWidth,innerHeight)
+ else if(mode==='orbit'&&inspectable(picked)&&innerWidth>760)
+   camera.setViewOffset(innerWidth,innerHeight,-Math.min(114,.11*innerWidth),0,innerWidth,innerHeight)
+ else if(camera.view?.enabled)camera.clearViewOffset()
+ else camera.updateProjectionMatrix()
  if(mode==='orbit'){
    const r=dist*Math.cos(pitch)
    centerY=data.ground(x,z)+alt
@@ -302,6 +308,19 @@ function walkTo(place){
  state={...state,mode:'explore',flying:false,vy:0,lastFloor:0,sneak:false,x:px,z:pz,yaw:Math.atan2(a-px,pz-b),alt:1.68,pitch:place.rings?-.12:0}
  clearPick();modesUI()
 }
+function inspectable(b){
+ return data.isMain&&b?.rings&&!b.yanyuanLibrary&&!b.boya
+}
+function compareLinks(b){
+ const links=b.comparisons
+ if(!links?.length)return ''
+ const anchor=({url},text)=>'<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+text+' ↗</a>'
+ if(links.length===1){
+   const what=links[0].label==='Complex'?'Compare complex':'Compare'
+   return '<p class="compare">'+anchor(links[0],what+' in PKU-3D')+'</p>'
+ }
+ return '<p class="compare">PKU-3D '+links.map(l=>anchor(l,l.label)).join(' ')+'</p>'
+}
 function pick(b){
  interrupt();clearPick();closePops();search.value=''
  picked=b
@@ -319,6 +338,7 @@ function pick(b){
  const [x,z]=b.yanyuanLibrary&&state.mode!=='map'?b.focus:b.center
  if(state.mode==='map')animateTo({x,z,zoom:Math.max(state.zoom,2)})
  else if(state.mode==='explore')walkTo(b)
+ else if(inspectable(b))animateTo(inspectionView(buildings.index,b,innerWidth/innerHeight,b.yaw,.5))
  else{
    const dist=b.yanyuanLibrary?Math.max(100,145/camera.aspect):b.boya?Math.max(68,27/camera.aspect):b.gate?b.radius*2.25:lim(b.radius*2.65+48,85,360)
    animateTo({x,z,dist,pitch:b.yanyuanLibrary?.15:b.gate?.215:b.boya?.12:.57,alt:(b.height||0)*.42,yaw:b.yaw||0})
@@ -326,7 +346,8 @@ function pick(b){
  if(!picked)return
  $('poi').innerHTML='<button class="close" aria-label="Close place">'+ico('close')+'</button><small>'+data.name+'</small><h2>'+b.name+'</h2><span>'+b.zh+'</span>'+
  (b.gate?'<p>'+(b.node?'Mapped entrance':'Approximate location')+' · Modeled exterior</p>':'')+
- (b.rings?'<p>'+(b.boya?'13 tiers':b.xinyanLibrary?'7 floors, 9 in part':b.floors+(b.floors===1?' floor':' floors')+(b.levelSource?'':' (est.)'))+' · '+(b.measured?b.height+' m':'~'+Math.round(b.height)+' m')+'</p><p>'+b.source+(b.yanyuanLibrary?' · East & West buildings':b.boya?'':b.parts.length?' · '+b.parts.length+' mapped sections':' · Modeled exterior')+'</p>':'')+
+ (b.rings?'<p>'+(b.boya?'13 tiers':b.xinyanLibrary?'7 floors, 9 in part':b.floors+(b.floors===1?' floor':' floors')+(b.levelSource?'':' (est.)'))+' · '+(b.measured?b.height+' m':'~'+Math.round(b.height*10)/10+' m')+'</p><p>'+b.source+(b.yanyuanLibrary?' · East & West buildings':b.boya?'':b.parts.length?' · '+b.parts.length+' mapped sections':' · Modeled exterior')+'</p>':'')+
+ compareLinks(b)+
  '<div class="tags"><button data-view="front">Front</button><button data-view="side">Side</button><button data-view="back">Back</button><button data-view="roof">Top</button></div>'+
  '<button class="primary">'+ico('walk')+'Walk here</button>'
  $('poi').hidden=false
@@ -337,7 +358,9 @@ function pick(b){
   if(state.mode!=='orbit')state={...resetCamera(),x,z,dist:220}
   const front=b.yanyuanLibrary&&view==='front'
   const [cx,cz]=front?b.focus:b.center
-  animateTo({x:cx,z:cz,pitch:view==='roof'?1.567:.17,yaw:(b.yaw||0)+(view==='side'?pi/2:view==='back'?pi:0),dist:front?Math.max(100,145/camera.aspect):b.boya&&view!=='roof'?Math.max(68,27/camera.aspect):b.gate?b.radius*2.05:b.radius*2.5+47,alt:(b.height||0)*.5})
+  const yaw=(b.yaw||0)+(view==='side'?pi/2:view==='back'?pi:0),pitch=view==='roof'?1.567:.17
+  if(inspectable(b))animateTo(inspectionView(buildings.index,b,innerWidth/innerHeight,yaw,pitch))
+  else animateTo({x:cx,z:cz,pitch,yaw,dist:front?Math.max(100,145/camera.aspect):b.boya&&view!=='roof'?Math.max(68,27/camera.aspect):b.gate?b.radius*2.05:b.radius*2.5+47,alt:(b.height||0)*.5})
   modesUI()
  })
  modesUI()
@@ -376,7 +399,7 @@ function credits(){
  <p>The <a href="https://github.com/brunomaletta/beida-campus/blob/main/BUILDINGS.md" target="_blank" rel="noreferrer">building register</a> links each model to its sources. Most heights are estimates. Façades and roof details are approximate. Use this model for exploration only. It does not show reliable access routes.</p>
  <p>Tree cover adapted from <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank">Meta & WRI CHMv2</a> (2026, CC BY 4.0). Source imagery for CHM © 2016 Vantor. Elevations and mountain silhouettes adapted from the Copernicus DEM.</p>
  <p>Produced using Copernicus WorldDEM™-30 and WorldDEM™-90 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA. All rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus DEM.</p>
- <p>Inspired by <a href="https://sldyns.github.io/PKU-3D/?view=campus" target="_blank">Kun Qian’s PKU-3D</a>. Built using Three.js and Manrope. <a href="https://github.com/brunomaletta/beida-campus" target="_blank">Source & credits</a>.</p>`
+ <p>Links on Yanyuan cards open <a href="https://sldyns.github.io/PKU-3D/?view=campus" target="_blank" rel="noreferrer">Kun Qian’s PKU-3D</a> for comparison. Its public building descriptions informed some roof shapes, façades and floor estimates. Both models use approximations. Built using Three.js and Manrope. <a href="https://github.com/brunomaletta/beida-campus" target="_blank">Source & credits</a>.</p>`
  closePops();if(!dialog.open)dialog.showModal()
 }
 function help(){
@@ -666,7 +689,7 @@ function restore(){
  if(mode==='walk'||mode==='fly'||mode==='explore'){
    s.flying=mode==='fly'||params.get('flying')==='1'
    s.vy=0;s.sneak=false
-   const floor=data.support(s.x,s.z)
+   const floor=data.support(s.x,s.z,s.alt-eye)
    if(s.flying)s.alt=Math.max(s.alt,eye+.5,Number.isFinite(floor)?eye+floor+.3:0)
    else if(Number.isFinite(floor))s.alt=eye+floor
    else{[s.x,s.z]=data.clear(s.x,s.z);s.alt=eye}
