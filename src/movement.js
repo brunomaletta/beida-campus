@@ -4,6 +4,8 @@ export const eye=1.68
 export const forward=(yaw)=>[Math.sin(yaw),-Math.cos(yaw)]
 export const right=(yaw)=>[Math.cos(yaw),Math.sin(yaw)]
 const tapWindow=330
+// Only an intentional exit from flight uses the faster descent.
+const gravity=22.6, flightExitGravity=32
 const physical={Space:' ',ShiftLeft:'shift',ShiftRight:'shift',ControlLeft:'control',ControlRight:'control'}
 export function keyName(e){
  if(physical[e.code])return physical[e.code]
@@ -19,6 +21,7 @@ export function motion(){
  }
  function lift(s){
   s.flying=!s.flying
+  s.fallFromFlight=!s.flying
   s.vy=0
   s.sneak=false
   s.sprinting=false
@@ -94,10 +97,11 @@ export function motion(){
       else s.alt=base+.35
      }
    }else{
+     if(s.alt<=base+.016)s.fallFromFlight=false
      if(s.alt<=base+.016&&rising&&!(s.vy>0))s.vy=7.6
-     s.vy=(s.vy||0)-22.6*dt
+     s.vy=(s.vy||0)-(s.fallFromFlight?flightExitGravity:gravity)*dt
      s.alt+=s.vy*dt
-     if(s.alt<=base){s.alt=base;s.vy=0}
+     if(s.alt<=base){s.alt=base;s.vy=0;s.fallFromFlight=false}
    }
    if(h||f)move(s,d,h*v,f*v)
    return {changed:!!(h||f||alt!==s.alt||sneak!==s.sneak||was!==s.flying),toggled:was!==s.flying}

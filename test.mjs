@@ -53,6 +53,32 @@ for(const old of [false,true]){
    close(s.x,start.x);close(s.z,start.z)
  }
  const p=motion(),s=initial()
+ for(const toggle of ['f',' ']){
+   const controls=motion(),drop={...initial(),flying:true,alt:eye+32}
+   if(toggle===' '){
+     controls.down(drop,' ',10);controls.up(' ')
+   }
+   controls.down(drop,toggle,170);controls.up(toggle)
+   assert.equal(drop.flying,false)
+   const normal={...initial(),alt:eye+32}
+   const fallTime=state=>{
+     let steps=0
+     while(state.alt>eye&&steps<300){tick(controls,state,d,1);steps++}
+     close(state.alt,eye)
+     close(state.vy,0)
+     return steps/100
+   }
+   const fast=fallTime(drop),standard=fallTime(normal)
+   assert.ok(fast>standard*.8&&fast<standard*.9)
+   // The next jump must follow the ordinary arc on both ascent and descent.
+   controls.down(drop,' ',1000);controls.up(' ')
+   controls.down(normal,' ',2000);controls.up(' ')
+   for(let i=0;i<80;i++){
+     tick(controls,drop,d,1);tick(controls,normal,d,1)
+     close(drop.alt,normal.alt)
+   }
+   console.log(d.name,toggle===' '?'double Space':'F','32 m fall in',fast,'s vs',standard,'s')
+ }
  p.down(s,' ',1);p.up(' ');tick(p,s,d,14)
  assert.ok(!s.flying&&s.alt>eye+.4)
  p.down(s,' ',159);tick(p,s,d,24);p.up(' ')
