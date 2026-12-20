@@ -1,3 +1,4 @@
+import {gates} from './entrances.js'
 import modern from './new.json'
 import historic from './old.json'
 import newer from './new-nature.json'
@@ -43,7 +44,8 @@ export function geography(isOld){
    return {...b,key:'b'+i,number:i,name:b.name||'Building '+(i+1),floors,height,rings,top,radius,dorm,icon:dorm?'bed':b.name==='Library'?'book':b.name.includes('Dining')?'food':'building'}
  })
  const sports=(key,name,zh,x,z,icon,radius)=>({key,name,zh,center:[x,z],top:ground(x,z)+1,icon,radius})
- const places=[...buildings,...(isOld?[
+ const entrances=gates(isOld,ground)
+ const places=[...buildings,...entrances,...(isOld?[
   sports('track','Athletics Field','田径场',-81,79,'ball',80),
   sports('courts','Basketball Courts','篮球场',51,-71,'ball',54),
   sports('pool','Swimming Pool','游泳池',67,-200,'water',27),
@@ -56,10 +58,15 @@ export function geography(isOld){
   sports('courts','Sports Courts','运动场地',467,228,'ball',70)
  ])]
  const landmarks=(isOld?['b5','track','b6','courts','b9','b0','pool','b11','b19','b22','b20','garden']:['b28','lake','b34','b27','b53','b48','bridge','b21','b52','b51','b0','field','courts','b49','lawn','b32','b8','b18','b42']).map(id=>places.find(p=>p.key===id))
+ landmarks.push(...entrances)
  const waters=d.surfaces.filter(s=>['water','swimming_pool'].includes(s.kind))
  const bridges=d.roads.filter(r=>r.bridge)
  function support(x,z){
-   if(!inside(x,z,d.edge))return Infinity
+   if(!inside(x,z,d.edge)&&!entrances.some(g=>g.corridor(x,z)))return Infinity
+   for(const g of entrances){
+    const h=g.support(x,z)
+    if(h)return h
+   }
    if(waters.some(s=>inside(x,z,s.poly[0])&&!s.poly.slice(1).some(p=>inside(x,z,p)))&&!bridges.some(r=>along(x,z,r.path,r.width/2)))return Infinity
    let floor=0
    for(const b of buildings){
@@ -82,7 +89,7 @@ export function geography(isOld){
    }
    return isOld?[0,0]:[105,-5]
  }
- return {...d,buildings,isOld,ground,nature,places,landmarks,support,blocked,clear,waters,bridges,
+ return {...d,buildings,entrances,isOld,ground,nature,places,landmarks,support,blocked,clear,waters,bridges,
    name:isOld?'Changping No. 200':'New Yanyuan',zh:isOld?'昌平校区 · 200号':'新燕园校区',
    home:isOld?[6,20,.28,.76,525]:[55,-25,-.39,.72,600],
    start:isOld?[142,53,1.73]:[106,-61,0],

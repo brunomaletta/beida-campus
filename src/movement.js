@@ -6,10 +6,10 @@ export const right=(yaw)=>[Math.cos(yaw),Math.sin(yaw)]
 const tapWindow=330
 // Only an intentional exit from flight uses the faster descent.
 const gravity=22.6, flightExitGravity=32
-const physical={Space:' ',ShiftLeft:'shift',ShiftRight:'shift',ControlLeft:'control',ControlRight:'control'}
+const physical={Space:' ',ShiftLeft:'shift',ShiftRight:'shift'}
 export function keyName(e){
  if(physical[e.code])return physical[e.code]
- if(/^Key[WASDF]$/.test(e.code))return e.code.slice(-1).toLowerCase()
+ if(/^Key[WASDFR]$/.test(e.code))return e.code.slice(-1).toLowerCase()
  return e.key.toLowerCase()
 }
 
@@ -79,7 +79,7 @@ export function motion(){
    const was=s.flying,alt=s.alt,sneak=s.sneak
    const rising=keys.has(' '),lowering=keys.has('shift')
    s.sneak=lowering&&!s.flying
-   const sprint=run||keys.has('control')||keys.has('r')
+   const sprint=run||keys.has('r')
    const speed=(s.flying?flySpeed:s.sneak?1.35:4.32)*(sprint&&!s.sneak?(s.flying?2.1:1.55):1)
    const v=dt*speed/Math.max(1,Math.hypot(h,f))
    const floor=d.support(s.x,s.z)

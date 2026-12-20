@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {clamp,geography,inside,distance,along} from './geography.js'
+import {beijing,clockText,sunAt,seasonAngle} from './clock.js'
 import {motion,keyName,eye} from './movement.js'
 import {model} from './model.js'
 import {sky} from './sky.js'
@@ -27,7 +28,7 @@ function dispose(){
  if(!scene)return
  const items=new Set()
  scene.traverse(o=>{
-   for(const q of [o.geometry,o.material,o.material?.map,o.material?.userData.detail,o.isInstancedMesh?o:null,o.shadow])if(q)items.add(q)
+   for(const q of [o.geometry,o.material,o.material?.map,o.material?.emissiveMap,o.material?.userData.detail,o.isInstancedMesh?o:null,o.shadow])if(q)items.add(q)
  })
  for(const m of items)m.dispose()
 }
@@ -64,11 +65,32 @@ function renderNames(){
  }
  dirty=true
 }
+let liveHour=true,liveSeason=true,dayAngle
+function syncBeijing(force=false){
+ const now=beijing()
+ if(force)liveHour=liveSeason=true
+ const changed=(liveSeason&&dayAngle!==now.angle)||(liveHour&&clockText(+$('hour').value)!==clockText(now.hour))||
+    (liveSeason&&$('season').value!==now.season)
+ dayAngle=now.angle
+ if(liveHour)$('hour').value=now.hour
+ if(liveSeason)$('season').value=now.season
+ if(buildings&&(changed||force))lighting()
+}
 function lighting(){
- const n=Number($('hour').value),time=String(Math.floor(n)).padStart(2,'0')+':'+String(Math.round(n%1*60)).padStart(2,'0')
+ const n=Number($('hour').value),time=clockText(n)
+ const live=liveHour&&liveSeason
+ $('now').classList.toggle('live',live)
+ $('now').textContent=live?'Beijing · Live time & season':'Use Beijing time & season'
+ $('clock').title=live?'Beijing · '+$('season').value+' · '+time:'Time, season and weather'
  $('timeText').textContent=$('clock').lastElementChild.textContent=time
- $('clock').querySelector('i').innerHTML=icon(n>=6&&n<18?'sun':'moon')
- env.set(n,$('weather').value.toLowerCase(),buildings)
+ const solar=sunAt(data.origin,liveSeason?dayAngle:seasonAngle($('season').value),n)
+ $('clock').querySelector('i').innerHTML=icon(n>=solar.dawn&&n<solar.dusk?'sun':'moon')
+ for(const key of ['dawn','dusk']){
+   const button=$(key)
+   button.dataset.time=solar[key]
+   button.title=clockText(solar[key])
+ }
+ env.set(solar,$('weather').value.toLowerCase(),buildings)
  buildings.season($('season').value.toLowerCase())
  renderer.shadowMap.enabled=$('shadows').checked;renderer.shadowMap.needsUpdate=true
  dirty=true
@@ -111,7 +133,7 @@ function modesUI(){
  const hint=touch()?(first?status+dot+'Double-tap ↑ to '+(state.flying?'land':'fly'):'Drag to '+(map?'pan':'orbit')+dot+'Pinch to zoom'):
  m==='orbit'?ico('mouse')+'Drag to orbit'+dot+'Right-drag to pan'+dot+'Scroll to zoom':
  map?'Drag to pan'+dot+'Scroll to zoom'+dot+k('M')+' Return':
- '<strong>'+status+'</strong>'+dot+'<span>'+directionKeys+'</span>'+dot+k('Space')+' ×2 '+(state.flying?'Drop':'Fly')+dot+(state.flying?'Space ↑  Shift ↓':document.pointerLockElement?'Esc for cursor':'Click to look')
+ '<strong>'+status+'</strong>'+dot+'<span>'+directionKeys+'</span>'+dot+'<kbd data-key="r">R</kbd> Sprint'+dot+k('Space')+' ×2 '+(state.flying?'Drop':'Fly')+dot+(state.flying?'Space ↑  Shift ↓':document.pointerLockElement?'Esc for cursor':'Click to look')
  $('guide').innerHTML=tour?'Tour in progress'+dot+'Select a view or press Esc to stop':hint
  $('tour').innerHTML=ico(tour?'stop':'play')+'<span>'+(tour?'End tour':'Auto tour')+'</span>'
  highlightKeys()
@@ -203,6 +225,8 @@ function labels(){
    let [x,z]=b.center,pr=data.landmarks.indexOf(b)
    if(b===picked)pr=-2
    const range=Math.hypot(state.x-x,state.z-z)
+   if(b.gate&&b!==picked)pr=isMap?-.7:range<160?-.5:7.5
+   if(b.gate&&state.mode==='explore'&&range<42){el.hidden=true;continue}
    const detail=isMap?scale()>1.5:state.mode==='orbit'?state.dist<280:true
    if((!$('showLabels').checked&&b!==picked)||(pr===-1&&(!detail||!b.zh||range>260))){el.hidden=true;continue}
    if(!isMap){
@@ -237,6 +261,11 @@ function clearPick(){
  dirty=true
 }
 function walkTo(place){
+ if(place.gate){
+   const [x,z]=place.pos(0,place.approach)
+   state={...state,mode:'explore',x,z,yaw:place.yaw,alt:eye,pitch:-.075,flying:false,vy:0,lastFloor:0,sneak:false}
+   clearPick();modesUI();return
+ }
  const [a,b]=place.center
  const candidates=[]
  for(let t=0;t<2*pi;t+=pi/24){
@@ -277,11 +306,12 @@ function pick(b){
  if(state.mode==='map')animateTo({x,z,zoom:Math.max(state.zoom,2)})
  else if(state.mode==='explore')walkTo(b)
  else{
-   const dist=lim(b.radius*2.65+48,85,360)
-   animateTo({x,z,dist,pitch:.57,alt:(b.height||0)*.42,yaw:0})
+   const dist=b.gate?b.radius*2.25:lim(b.radius*2.65+48,85,360)
+   animateTo({x,z,dist,pitch:b.gate?.215:.57,alt:(b.height||0)*.42,yaw:b.yaw||0})
  }
  if(!picked)return
  $('poi').innerHTML='<button class="close" aria-label="Close place">'+ico('close')+'</button><small>'+data.name+'</small><h2>'+b.name+'</h2><span>'+b.zh+'</span>'+
+ (b.gate?'<p>'+(b.node?'Mapped entrance':'Approximate location')+' · Modeled exterior</p>':'')+
  (b.rings?'<p>'+b.floors+' floors'+(b.levels?'':' (estimated)')+' · '+(b.height===45?'45 m mapped':'~'+Math.round(b.height)+' m high')+'</p>':'')+
  '<div class="tags"><button data-view="front">Front</button><button data-view="side">Side</button><button data-view="back">Back</button><button data-view="roof">Top</button></div>'+
  '<button class="primary">'+ico('walk')+'Walk here</button>'
@@ -291,7 +321,7 @@ function pick(b){
  all('[data-view]').forEach(el=>el.onclick=()=>{
   const view=el.dataset.view
   if(state.mode!=='orbit')state={...resetCamera(),x,z,dist:220}
-  animateTo({x,z,pitch:view==='roof'?1.567:.17,yaw:view==='side'?pi/2:view==='back'?pi:0,dist:b.radius*2.5+47,alt:(b.height||0)*.5})
+  animateTo({x,z,pitch:view==='roof'?1.567:.17,yaw:(b.yaw||0)+(view==='side'?pi/2:view==='back'?pi:0),dist:b.gate?b.radius*2.05:b.radius*2.5+47,alt:(b.height||0)*.5})
   modesUI()
  })
  modesUI()
@@ -308,11 +338,13 @@ function toggle(id){
 }
 function results(){
  closePops('results')
- const word=search.value.trim().toLowerCase(),set=word?data.places.filter(p=>(p.name+' '+p.zh).toLowerCase().includes(word)):data.landmarks
+ const word=search.value.trim().toLowerCase().replace(/^gates$/,'gate')
+ const set=word?data.places.filter(p=>(p.name+' '+p.zh+' '+(p.alias||'')).toLowerCase().includes(word)):[...data.entrances,...data.landmarks.filter(b=>!b.gate)]
  $('results').hidden=false
- $('results').innerHTML='<h2>'+(word?'Search results':'Explore '+data.name)+'</h2>'
+ $('results').innerHTML='<h2>'+(word?'Search results':'Campus gates')+'</h2>'
  if(set.length===0)$('results').innerHTML+='<p>No matching places on this campus.</p>'
  for(const p of set){
+  if(!word&&p===data.landmarks[0])$('results').insertAdjacentHTML('beforeend','<h2>Explore '+data.name+'</h2>')
   const b=document.createElement('button')
   b.innerHTML=ico(p.icon)+'<span>'+p.name+'<small>'+p.zh+'</small></span>'
   b.onclick=()=>pick(p);$('results').append(b)
@@ -321,15 +353,15 @@ function results(){
 function credits(){
  dialog.querySelector('article').innerHTML=`<h2>About Changping</h2>
  <p>An independent 3D interpretation of Peking University’s two campuses in Changping, Beijing. Building outlines, streets, water and fields are based on <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a>. Data are available under <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank">ODbL 1.0</a> in the <a href="https://github.com/brunomaletta/beida-campus/tree/main/src" target="_blank">project repository</a>.</p>
- <p>Most heights are estimates. Roofs, façades, tree locations and furnishings are illustrative. Use this model for exploration only. It does not show reliable access routes.</p>
+ <p>Most heights are estimates. Roofs, façades, gates, tree locations and furnishings are illustrative. Use this model for exploration only. It does not show reliable access routes.</p>
  <p>Tree cover adapted from <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank">Meta & WRI CHMv2</a> (2026, CC BY 4.0). Source imagery for CHM © 2016 Vantor. Elevations and mountain silhouettes adapted from the Copernicus DEM.</p>
  <p>Produced using Copernicus WorldDEM™-30 and WorldDEM™-90 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA. All rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus DEM.</p>
  <p>Inspired by <a href="https://sldyns.github.io/PKU-3D/?view=campus" target="_blank">Kun Qian’s PKU-3D</a>. Built using Three.js and Manrope. <a href="https://github.com/brunomaletta/beida-campus" target="_blank">Source & credits</a>.</p>`
  closePops();if(!dialog.open)dialog.showModal()
 }
 function help(){
- const rows=[['Orbit / Explore','1 / 2'],['Move','W A S D or arrows'],['Look around','Click scene, then move mouse'],['Jump / toggle flight','Space / double-tap Space'],['Fly up or down','Space / Shift'],['Sprint','Double-tap W or hold Ctrl or R'],['Sneak','Hold Shift on the ground'],['Pan in Orbit','Right drag or Shift + drag'],['Zoom or move forward','Scroll or + / −'],['Map / return','M'],['Campus overview','H'],['Face north','N'],['Find a place','/'],['Release cursor or close','Esc']]
- dialog.querySelector('article').innerHTML='<h2>Explore the campus</h2>'+rows.map(([k,v])=>'<div class="row"><span>'+k+'</span><b>'+v+'</b></div>').join('')+'<p>In Explore, double-tap Space or press F to toggle flight. Hold Shift to land. In browsers that reserve Ctrl shortcuts, double-tap W to sprint.</p><p>On touchscreens, use the joystick and drag to look. Tap ↑ to jump, double-tap it to toggle flight and hold ↑ or ↓ to change altitude. Select a place in Orbit or Map to walk there.</p><button>Data & credits</button>'
+ const rows=[['Orbit / Explore','1 / 2'],['Move','W A S D or arrows'],['Look around','Click scene, then move mouse'],['Jump / toggle flight','Space / double-tap Space'],['Fly up or down','Space / Shift'],['Sprint','Hold R or double-tap W'],['Sneak','Hold Shift on the ground'],['Pan in Orbit','Right drag or Shift + drag'],['Zoom or move forward','Scroll or + / −'],['Map / return','M'],['Campus overview','H'],['Face north','N'],['Find a place','/'],['Release cursor or close','Esc']]
+ dialog.querySelector('article').innerHTML='<h2>Explore the campus</h2>'+rows.map(([k,v])=>'<div class="row"><span>'+k+'</span><b>'+v+'</b></div>').join('')+'<p>In Explore, double-tap Space or press F to toggle flight. Hold Shift to land. Hold R to move faster on foot or in flight. Ctrl+W closes the browser tab.</p><p>On touchscreens, use the joystick and drag to look. Tap ↑ to jump, double-tap it to toggle flight and hold ↑ or ↓ to change altitude. Select a place in Orbit or Map to walk there.</p><button>Data & credits</button>'
  release()
  dialog.querySelector('article button').onclick=credits;closePops();dialog.showModal()
 }
@@ -419,7 +451,7 @@ function keysMove(dt){
 function hit(x,y){
  if(state.mode==='map'){
    const X=state.x+(x-innerWidth/2)/scale(),Z=state.z+(y-innerHeight/2)/scale()
-   return data.buildings.find(b=>b.rings.some(r=>inside(X,Z,r)))
+   return data.entrances.find(g=>distance(g.center,[X,Z])<Math.max(9,9/scale()))||data.buildings.find(b=>b.rings.some(r=>inside(X,Z,r)))
  }
  ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},camera)
  return ray.intersectObjects(buildings.targets,false)[0]?.object.userData.place
@@ -483,7 +515,10 @@ function controls(){
     return
    }
    const explore=state.mode==='explore'
-   if(e.ctrlKey&&(!explore||!['w','a','s','d',' ','shift','control'].includes(k)))return
+   if(e.ctrlKey){
+    if(explore&&k==='control'&&!e.repeat)note('Hold R to sprint · Ctrl+W closes the tab')
+    return
+   }
    if(e.target.matches('select,input')&&!e.target.closest('[hidden]')&&!(explore&&/^[wasd]$/.test(k)))return
    if(k==='/'||k==='?'){
     if(document.pointerLockElement)document.exitPointerLock()
@@ -501,10 +536,10 @@ function controls(){
    }
    if(['+','=','-','_'].includes(k))zoom(k==='-'||k==='_'?-.16:.16)
    if(['w','a','s','d','arrowleft','arrowright','arrowup','arrowdown','shift'].includes(k)||
-       (explore&&['control','r',' ','f'].includes(k))){
-    if(k!=='shift'&&k!=='control')e.preventDefault()
+       (explore&&['r',' ','f'].includes(k))){
+    if(k!=='shift')e.preventDefault()
     if(e.repeat)return
-    if(explore&&k!=='control'&&k!=='shift')closePops()
+    if(explore&&k!=='shift')closePops()
     interrupt();press(k,e.timeStamp)
    }
  })
@@ -545,8 +580,11 @@ function controls(){
    $('shadows').checked=k!=='Light'
    resize();lighting()
  }
- $('hour').oninput=$('season').onchange=$('weather').onchange=lighting
- all('[data-time]').forEach(b=>b.onclick=()=>{$('hour').value=b.dataset.time;lighting()})
+ $('now').onclick=()=>syncBeijing(true)
+ $('hour').oninput=()=>{liveHour=false;lighting()}
+ $('season').onchange=()=>{liveSeason=false;lighting()}
+ $('weather').onchange=lighting
+ all('[data-time]').forEach(b=>b.onclick=()=>{liveHour=false;$('hour').value=b.dataset.time;lighting()})
  $('full').onclick=async()=>{
   closePops()
   try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
@@ -576,7 +614,9 @@ function replaceURL(full=false){
    u.searchParams.set('view',state.mode)
    if(state.mode==='explore'&&state.flying)u.searchParams.set('flying','1')
    for(const k of ['x','z','yaw','pitch','dist','alt','zoom'])u.searchParams.set(k,+state[k].toFixed(4))
-   for(const k of ['season','weather','hour'])u.searchParams.set(k,$(k).value)
+   if(!liveSeason)u.searchParams.set('season',$('season').value)
+   if(!liveHour)u.searchParams.set('hour',$('hour').value)
+   u.searchParams.set('weather',$('weather').value)
  }
  if(location.protocol==='file:'){
   u.pathname='/beida-campus/'
@@ -587,14 +627,19 @@ function replaceURL(full=false){
 }
 function restore(){
  const mode=params.get('view')
- if(!['orbit','explore','fly','walk','map'].includes(mode))return
+ for(const key of ['weather','season'])if(Array.from($(key).options).some(o=>o.value===params.get(key))){
+   $(key).value=params.get(key)
+   if(key==='season')liveSeason=false
+ }
+ if(params.has('hour')&&Number.isFinite(Number(params.get('hour')))){
+  $('hour').value=params.get('hour');liveHour=false
+ }
+ if(!['orbit','explore','fly','walk','map'].includes(mode)){if(params.has('hour')||params.has('season')||params.has('weather'))lighting();return}
  const s=state
  for(const [key,min,max] of [['x',-780,780],['z',-780,780],['yaw',-1e5,1e5],['pitch',mode==='orbit'?.04:-1.46,1.57],['dist',12,2050],['alt',0,880],['zoom',.65,14]]){
   const v=Number(params.get(key))
   if(params.has(key)&&isFinite(v))s[key]=lim(v,min,max)
  }
- for(const key of ['weather','season'])if(Array.from($(key).options).some(o=>o.value===params.get(key)))$(key).value=params.get(key)
- if(params.has('hour'))$('hour').value=params.get('hour')
  if(mode==='walk'||mode==='fly'||mode==='explore'){
    s.flying=mode==='fly'||params.get('flying')==='1'
    s.vy=0;s.sneak=false
@@ -633,7 +678,12 @@ try{
  renderer=new T.WebGLRenderer({canvas:world,antialias:true,alpha:false,powerPreference:'high-performance'})
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))
  renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false
+ syncBeijing()
+ setInterval(()=>syncBeijing(),5000)
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBeijing()})
  resize();initCampus(params.get('campus')==='200');restore();controls()
+ const entrance=data.entrances.find(g=>g.key===params.get('gate')+'-gate')
+ if(entrance)walkTo(entrance)
  requestAnimationFrame(loop)
 }catch(err){
  console.error(err);$('load').textContent='Could not start the 3D viewer. Enable WebGL 2 in your browser and reload.'

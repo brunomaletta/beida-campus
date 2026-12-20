@@ -1,3 +1,4 @@
+import {gatesModel} from './gates.js'
 import * as T from 'three'
 import {seeded,clamp,distance,inside,along} from './geography.js'
 import {makeGround} from './ground.js'
@@ -5,6 +6,8 @@ import {makeGround} from './ground.js'
 function facade(style){
  const c=document.createElement('canvas'),g=c.getContext('2d')
  c.width=1024;c.height=512
+ const lights=c.cloneNode(),mask=lights.getContext('2d'),lit=seeded(7838+style*203)
+ mask.fillStyle='#000';mask.fillRect(0,0,1024,512)
  const [stone,band,frame,glass]=[
   ['#e3d7bd','#f6eed7','#e1dbc6','#416177'],
   ['#c47b5e','#f4dec0','#fff5de','#37566a'],
@@ -32,6 +35,13 @@ function facade(style){
     g.fillStyle=rand()<.5?'#e9d0b39c':'#c4c3b7a1'
     g.fillRect(x+3,v+4,w-6,rand()*h*.68)
    }
+   if(lit()<.42){
+     const gradient=mask.createLinearGradient(0,v,0,v+h)
+     gradient.addColorStop(0,lit()<.5?'#ffefe2':'#ffe9bf')
+     gradient.addColorStop(1,lit()<.5?'#84654a':'#bfad96')
+     mask.fillStyle=gradient;mask.fillRect(x+2,v+4,w-4,h-2)
+     mask.fillStyle='#000';mask.fillRect(x,v+h*.29,w,4);mask.fillRect(x+w/2-1,v,3,h)
+   }
    g.fillStyle=frame;g.fillRect(x,v+h*.29,w,4);g.fillRect(x+w/2-1,v,3,h)
    g.fillStyle=band;g.fillRect(x-5,v+h+3,w+10,6)
    if(style===1||style===3){
@@ -41,9 +51,12 @@ function facade(style){
    }
   }
  }
- const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
- tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4
- return tex
+ const texture=canvas=>{
+   const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace
+   tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4
+   return tex
+ }
+ return {map:texture(c),emissiveMap:texture(lights)}
 }
 function batch(scene,geo,mat,shadows=true){
  const rows=[]
@@ -83,8 +96,15 @@ export function model(d,scene){
  const trunks=batch(scene,new T.CylinderGeometry(.6,1,1,5),masonry,false)
  const crowns=batch(scene,new T.IcosahedronGeometry(1,0),foliage)
  const pines=batch(scene,new T.ConeGeometry(1,1,8),foliage)
- const materials=[0,1,2,3,4].map((style)=>new T.MeshLambertMaterial({map:facade(style),side:T.DoubleSide}))
+ const materials=[0,1,2,3,4].map((style)=>new T.MeshLambertMaterial({...facade(style),side:T.DoubleSide}))
  const targets=[]
+ gatesModel(d,scene,box,light.add,targets)
+ function nearGate(x,z){
+   return d.entrances.some(g=>{
+    const [l,r]=g.local(x,z)
+    return Math.abs(l)<g.width+1&&r>=-8&&r<g.approach+6
+   })
+ }
  const roofMat=new Map()
  function structure(b,p,annex){
    const idx=b.number, vintage=d.isOld
@@ -183,6 +203,7 @@ export function model(d,scene){
    if(r.width<5||r.bridge)continue
    for(let j=9;j<l-4;j+=31){
     const px=x+co*j-si*(r.width/2+.68),pz=z+si*j+co*(r.width/2+.68),y=d.ground(px,pz)
+    if(nearGate(px,pz))continue
     box(px,y+2.65,pz,.15,5.3,.15,0x4a5454,a)
     box(px+si*.55,y+5.35,pz-co*.55,.29,.15,1.32,0x455159,a)
     light.add(px+si*.93,y+5.22,pz-co*.93,.34,.18,.78,0xffe4ad,a)
@@ -199,6 +220,7 @@ export function model(d,scene){
  const winter=[0xa39e8a,0x968f7d,0xbab3a4,0x887c68,0xb1a18e,0xccc4b1,0x907f6d,0xb5ab96,0x89816f,0x897b68]
  const keys=[]
  function tree(x,z,h,far=false){
+   if(nearGate(x,z))return
    const y=d.ground(x,z),w=h*(.255+rand()*.142),pine=rand()<.18,k=Math.floor(rand()*10)
    trunks.add(x,y+h*.29,z,h*.026,h*.59,h*.026,0x664d37)
    if(pine){

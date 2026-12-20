@@ -21,7 +21,7 @@
  <span><small>PEKING UNIVERSITY</small><strong id="name">New Yanyuan</strong></span><i data-ico="chevron"></i></button>
  <div class="panel" id="finder"><i data-ico="search"></i><input id="search" autocomplete="off" placeholder="Search campus" aria-label="Search campus" spellcheck="false"><kbd>/</kbd></div>
  <div id="tools">
-  <button class="panel" id="clock" title="Time, season and weather"><i data-ico="sun"></i><span>15:30</span></button>
+  <button class="panel" id="clock" title="Time, season and weather"><i data-ico="sun"></i><span>--:--</span></button>
   <div class="panel tools"><button id="settings" aria-label="View settings" title="View settings"><i data-ico="sliders"></i></button>
    <button id="help" aria-label="Controls and information" title="Controls and information (?)"><i data-ico="help"></i></button></div>
  </div>
@@ -35,9 +35,10 @@
  <section class="panel pop" hidden id="results"></section>
  <section class="panel pop" hidden id="light">
   <h2>Light & weather</h2>
+  <button id="now" aria-label="Reset to current Beijing time and season">Use Beijing time & season</button>
   <label>Time of day <b id="timeText"></b></label>
-  <input id="hour" type="range" min="0" max="23.75" step=".25" value="15.5" aria-label="Time of day">
-  <div class="tags"><button data-time="7">Dawn</button><button data-time="12">Noon</button><button data-time="17.5">Dusk</button><button data-time="21">Night</button></div>
+  <input id="hour" type="range" min="0" max="23.983333333333" step="any" value="12" aria-label="Time of day">
+  <div class="tags"><button id="dawn" data-time="7">Dawn</button><button data-time="12">Noon</button><button id="dusk" data-time="17.5">Dusk</button><button data-time="21">Night</button></div>
   <label>Season <select id="season"><option>Autumn</option><option>Winter</option><option>Spring</option><option>Summer</option></select></label>
   <label>Weather <select id="weather"><option>Clear</option><option>Mist</option><option>Rain</option></select></label>
  </section>

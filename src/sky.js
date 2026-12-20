@@ -49,15 +49,15 @@ export function sky(scene,data){
  stratus.setAttribute('position',new T.Float32BufferAttribute(rain,3))
  const drops=new T.LineSegments(stratus,new T.LineBasicMaterial({color:0xe2f1ff,transparent:true,opacity:.37}))
  scene.add(drops)
- function set(hour,weather,model){
-   const theta=(hour-6)/12*Math.PI,alt=Math.sin(theta),sunset=clamp(1-Math.abs(alt)*1.9,0,1)
-   const day=clamp((alt+.19)*3.5,0,1),mist=weather!=='clear'
+ function set(solar,weather,model){
+   const alt=solar.up,sunset=clamp(1-Math.abs(alt)*3.9,0,1)
+   const day=clamp((alt+.115)*6.6,0,1),mist=weather!=='clear'
    const horizon=new T.Color(0x1e3454).lerp(new T.Color(mist?0xc7d1d8:0xe3f0f2).lerp(new T.Color(0xffc696),sunset),day)
    const u=sky.material.uniforms
    u.horizon.value.copy(horizon);u.top.value.set(0x08122b).lerp(new T.Color(mist?0x8396ae:0x5dabe1),day)
    u.power.value=mist?0:day
-   sun.position.set(Math.cos(theta),Math.max(.18,alt)*1.14,.43).normalize().multiplyScalar(1580)
-   u.sun.value.copy(sun.position).normalize()
+   sun.position.set(solar.east,Math.max(.08,alt),solar.south).normalize().multiplyScalar(1580)
+   u.sun.value.set(solar.east,alt,solar.south)
    sun.color.set(0xfff1d7).lerp(new T.Color(0xffae70),sunset)
    sun.intensity=(mist?.5:2.46)*day
    fill.color.set(0x849dd5).lerp(new T.Color(0xfffbf3),day)
@@ -65,7 +65,7 @@ export function sky(scene,data){
    fill.intensity=.94+day*.74
    scene.fog.color.copy(horizon);scene.fog.density=weather==='mist'?.00165:weather==='rain'?.00115:.00069
    ridges.forEach((mesh,i)=>mesh.material.color.copy(horizon).lerp(new T.Color(day<.5?0x17243e:0x567778),(.78-i*.18)*(mist?.45:.86)))
-   model.materials.forEach(mat=>mat.emissive.set(0xffc77b).multiplyScalar((1-day)*.13))
+   model.materials.forEach(mat=>mat.emissive.set(0xffc77b).multiplyScalar((1-day)*.88))
    model.lamps.emissive.set(0xffc37c).multiplyScalar(1-day)
    drops.visible=weather==='rain'
  }

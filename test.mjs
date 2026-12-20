@@ -1,5 +1,28 @@
 import { build } from 'esbuild'
 import assert from 'node:assert/strict'
+import {beijing,clockText,sunAt} from './src/clock.js'
+
+for(const [utc,local,season] of [
+ ['2026-02-28T15:59Z','23:59','Winter'],
+ ['2026-02-28T16:00Z','00:00','Spring'],
+ ['2026-05-31T16:03Z','00:03','Summer'],
+ ['2026-08-31T16:35Z','00:35','Autumn'],
+ ['2026-11-30T16:00Z','00:00','Winter'],
+ ['2026-12-31T16:08Z','00:08','Winter'],
+ ['2028-02-29T12:38Z','20:38','Winter']
+]){
+ const now=beijing(new Date(utc))
+ assert.equal(clockText(now.hour),local)
+ assert.equal(now.season,season)
+}
+const winter=beijing(new Date('2026-12-21T04:00Z')),summer=beijing(new Date('2026-06-21T04:00Z'))
+const at=(date,hour)=>sunAt([116.304,39.9917],date.angle,hour)
+assert.ok(at(winter,17.5).up<0 && at(summer,17.5).up>0)
+assert.ok(at(winter,12).dawn>7 && at(summer,12).dawn<5)
+assert.ok(at(winter,9).east>0 && at(winter,16).east<0)
+assert.ok(at(summer,12).up>at(winter,12).up)
+console.log('Beijing time, midnight, sunlight and season changes passed')
+
 
 const module = await build({entryPoints:['src/geography.js'],bundle:true,write:false,format:'esm'})
 const { geography } = await import('data:text/javascript;base64,'+Buffer.from(module.outputFiles[0].contents).toString('base64'))
@@ -51,6 +74,35 @@ for(const old of [false,true]){
    close(delta.normalize().dot(screenRight),1)
    player.down(s,'a',100);tick(player,s,d,10);player.up('a')
    close(s.x,start.x);close(s.z,start.z)
+ }
+ assert.equal(d.entrances.length,old?2:4)
+ for(const gate of d.entrances){
+   const [x,z]=gate.pos(0,gate.approach)
+   const walker={...initial(),x,z,yaw:gate.yaw}
+   assert.ok(!d.blocked(x,z),gate.name)
+   const controls=motion()
+   controls.move(walker,d,0,gate.approach+12)
+   const [x1,z1]=gate.pos(0,-12)
+   close(walker.x,x1);close(walker.z,z1)
+   controls.move(walker,d,0,-gate.approach-12)
+   close(walker.x,x);close(walker.z,z)
+   for(const sign of [-1,1]){
+     assert.ok(d.blocked(...gate.pos(sign*gate.span,0)),gate.name)
+     assert.ok(!d.blocked(...gate.pos(sign*(gate.span+gate.side/2),0)),gate.name)
+   }
+   console.log(d.name,gate.name,'entered and exited on foot')
+ }
+ for(const flying of [false,true]){
+   function travel(key){
+     const controls=motion(),s={...initial(),flying,alt:flying?60:eye}
+     if(key){controls.down(s,key,0);if(key==='w')controls.up('w')}
+     controls.down(s,'w',120)
+     tick(controls,s,d,5)
+     return Math.hypot(s.x-d.start[0],s.z-d.start[1])
+   }
+   close(travel('control'),travel())
+   close(travel('r'),travel()*(flying?2.1:1.55))
+   close(travel('w'),travel('r'))
  }
  const p=motion(),s=initial()
  for(const toggle of ['f',' ']){

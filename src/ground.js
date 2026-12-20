@@ -89,6 +89,11 @@ export function makeGround(d,scene){
    else if(['soccer','pitch','basketball','swimming_pool','badminton'].includes(s.kind))field(g,s)
  }
  for(const b of d.buildings)for(const p of b.rings)area(g,[p],'#b9b39f','#d4cbb4',8)
+ for(const gate of d.entrances){
+   const {pos,outer:w}=gate
+   area(g,[[pos(-w,-5),pos(w,-5),pos(w,6),pos(-w,6)]],'#c6bba7','#dad3bf',1.5)
+   if(gate.grand)line(g,[pos(0,-75),pos(0,70)],5.6,'#cdbca0')
+ }
  // Sidewalks underneath connected asphalt and pedestrian networks.
  for(const r of d.roads)line(g,r.path,r.width+(r.width>=5?3.3:1.15),'#ded6bf')
  for(const r of d.roads)if(r.width<5)line(g,r.path,r.width,r.width===3?'#c28b72':'#d4ac86')
@@ -150,5 +155,15 @@ export function baseMap(d){
  for(const s of d.surfaces)area(g,s.poly,colors[s.kind]||'#8bb9a9')
  for(const r of d.roads)line(g,r.path,r.width+1,'#fffefa')
  for(const b of d.buildings)for(const p of b.rings)area(g,[p],b.dorm?'#c3afa2':'#bb8e79','#a67d6c',1.4)
+ for(const gate of d.entrances){
+   const [x,z]=gate.center
+   g.save();g.translate(x,z);g.rotate(gate.yaw)
+   g.fillStyle='#973e31'
+   for(const sign of [-1,1]){
+     g.fillRect(sign*gate.span-3,-4,6,8)
+     g.fillRect(sign*(gate.span+gate.side/2)-gate.side/2,-1.4,gate.side,2.8)
+   }
+   g.restore()
+ }
  return c
 }

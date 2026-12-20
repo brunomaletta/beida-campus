@@ -23,6 +23,7 @@ const paths={
  water:'M2 7q3-3 6 0t6 0 8 0M2 12q3-3 6 0t6 0 8 0M2 17q3-3 6 0t6 0 8 0',
  leaf:'M5 17Q1 7 12 6q5-1 8-3 1 19-13 16M3 22l12-11',
  ball:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M6 6l12 12m0-12L6 18M3 11q9 1 10 10M11 3q1 8 10 10',
+ gate:'M2 21h20M4 21V7h3v14m10 0V7h3v14M3 7h5M16 7h5M5.5 4V2m13 2V2M7 10Q12 5 17 10M7 13Q12 8 17 13',
  bridge:'M2 9h20M2 17h3q7-13 14 0h3M6 5v4m12-4v4',
 }
 export const icon=key=>'<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" fill="'+(['play','stop'].includes(key)?'currentColor':'none')+'" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[key]+'"/></svg>'
