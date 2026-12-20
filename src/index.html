@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#922f31">
+<title>Changping · Peking University in 3D</title>
+<meta name="description" content="Explore Peking University’s two Changping campuses. Orbit above New Yanyuan and No. 200, fly with WASD, or walk at eye level.">
+<style>/*CSS*/</style>
+</head>
+<body>
+<main id="stage">
+ <canvas id="world" tabindex="0" aria-label="3D campus. Use WASD to move, drag to look around. Press question mark for controls."></canvas>
+ <canvas id="plan" hidden aria-label="Campus plan"></canvas>
+ <div id="labels"></div>
+</main>
+<div id="veil"></div>
+<header>
+ <button class="panel" id="campus" title="Switch campus" aria-label="Switch campus">
+ <svg id="logo" width="41" height="41" viewBox="0 0 48 48" fill="none"><rect width="48" height="48" rx="13" fill="#a02f30"/><g stroke="#fff7e5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20Q17 20 20 12H28Q31 20 40 20L36 23H12ZM14 23V35M34 23V35M21 23V35M27 23V35M10 35H38M17 16H31M12 27H21M27 27H36M18 11H30"/><path d="M8 18V20M40 18V20M24 9V12"/></g></svg>
+ <span><small>PEKING UNIVERSITY</small><strong id="name">New Yanyuan</strong></span><i data-ico="chevron"></i></button>
+ <div class="panel" id="finder"><i data-ico="search"></i><input id="search" autocomplete="off" placeholder="Search campus" aria-label="Search campus" spellcheck="false"><kbd>/</kbd></div>
+ <div id="tools">
+  <button class="panel" id="clock" title="Time, season and weather"><i data-ico="sun"></i><span>15:30</span></button>
+  <div class="panel tools"><button id="settings" aria-label="View settings" title="View settings"><i data-ico="sliders"></i></button>
+   <button id="help" aria-label="Controls and information" title="Controls and information (?)"><i data-ico="help"></i></button></div>
+ </div>
+</header>
+<div id="menus">
+ <section class="panel pop" hidden id="sites">
+  <h2>Switch campus</h2>
+  <button data-campus="new"><span>New Yanyuan<small>新燕园校区 · Machikou</small></span><i data-ico="check"></i></button>
+  <button data-campus="old"><span>Changping No. 200<small>昌平校区 · Shisanling</small></span><i data-ico="check"></i></button>
+ </section>
+ <section class="panel pop" hidden id="results"></section>
+ <section class="panel pop" hidden id="light">
+  <h2>Light & weather</h2>
+  <label>Time of day <b id="timeText"></b></label>
+  <input id="hour" type="range" min="0" max="23.75" step=".25" value="15.5" aria-label="Time of day">
+  <div class="tags"><button data-time="7">Dawn</button><button data-time="12">Noon</button><button data-time="17.5">Dusk</button><button data-time="21">Night</button></div>
+  <label>Season <select id="season"><option>Autumn</option><option>Winter</option><option>Spring</option><option>Summer</option></select></label>
+  <label>Weather <select id="weather"><option>Clear</option><option>Mist</option><option>Rain</option></select></label>
+ </section>
+ <section class="panel pop" hidden id="options">
+  <h2>View settings</h2>
+  <label>Place labels <input type="checkbox" id="showLabels" checked></label>
+  <label>Mini map <input type="checkbox" id="showMini" checked></label>
+  <label>Shadows <input type="checkbox" id="shadows" checked></label>
+  <label>Names <select id="language"><option>English</option><option>中文</option></select></label>
+  <label>Fly speed <select id="speed"><option value="10">Slow</option><option value="32" selected>Normal</option><option value="75">Fast</option></select></label>
+  <button id="share"><i data-ico="link"></i>Copy link to view</button>
+  <button id="full"><i data-ico="expand"></i>Full screen</button>
+  <button id="about"><i data-ico="info"></i>Data & credits</button>
+ </section>
+</div>
+<aside id="poi" class="pop panel" hidden></aside>
+<div id="notice" role="status" hidden></div>
+<div id="nav">
+ <button class="panel circle" title="Face north (N)" id="compass" aria-label="Face north"><span>N</span><svg viewBox="0 0 26 32" width="22" height="26"><path d="M13 1L23 24L13 19L3 24Z" fill="#ae3531"/><path d="M13 1V19L23 24Z" fill="#6e1d1b"/></svg></button>
+ <div class="panel stack"><button id="home" title="Campus overview (H)" aria-label="Campus overview"><i data-ico="home"></i></button><button id="plus" title="Zoom in (+)" aria-label="Zoom in"><i data-ico="plus"></i></button><button id="minus" title="Zoom out (-)" aria-label="Zoom out"><i data-ico="minus"></i></button></div>
+</div>
+<div id="mini" class="panel">
+ <button id="expandMap" title="Open map (M)" aria-label="Open map"><canvas id="locator" width="400" height="280"></canvas><i data-ico="expand"></i></button>
+</div>
+<div id="dock">
+ <div id="guide"></div>
+ <div id="modes" class="panel">
+  <button data-mode="orbit" title="Orbit (1)" class="selected"><i data-ico="orbit"></i>Orbit</button>
+  <button data-mode="fly" title="Fly (2)"><i data-ico="fly"></i>Fly</button>
+  <button data-mode="walk" title="Walk (3)"><i data-ico="walk"></i>Walk</button>
+  <span></span>
+  <button data-mode="map" title="Map (M)"><i data-ico="map"></i>Map</button>
+ </div>
+</div>
+<button class="panel" id="tour"><i data-ico="play"></i><span>Auto tour</span></button>
+<div id="pad" hidden><div></div></div>
+<div id="altitude" hidden><button aria-label="Fly up" data-vertical="e">↑</button><button aria-label="Fly down" data-vertical="q">↓</button></div>
+<footer><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a> · <button id="source">Credits</button></footer>
+<dialog id="dialog" class="panel"><button class="close" aria-label="Close" id="close"><i data-ico="close"></i></button><article></article></dialog>
+<div id="load"><div></div><b>Opening Changping…</b></div>
+<script>/*JS*/</script>
+<!--LICENSES-->
+</body></html>

@@ -1,0 +1,154 @@
+import * as T from 'three'
+import {seeded,distance,inside} from './geography.js'
+
+export function path(g,pts,closed=true){
+  pts.forEach(([x,z],i)=>i?g.lineTo(x,z):g.moveTo(x,z))
+  if(closed)g.closePath()
+}
+export function area(g,rings,color,edge,width){
+ g.beginPath()
+ for(const r of rings)path(g,r)
+ if(edge){g.strokeStyle=edge;g.lineWidth=width;g.stroke()}
+ g.fillStyle=color;g.fill('evenodd')
+}
+export function line(g,pts,w,col){
+ g.beginPath();path(g,pts,false);g.lineWidth=w;g.strokeStyle=col;g.stroke()
+}
+function field(g,s){
+ const p=s.poly[0], soccer=s.kind==='soccer', pool=s.kind==='swimming_pool'
+ if(p.length!==4)return
+ let k=distance(p[0],p[1])<distance(p[1],p[2])?0:1
+ let [a,b,c]=[p[k],p[k+1],p[k+2]],w=distance(a,b),h=distance(b,c)
+ g.save();g.translate(a[0],a[1]);g.rotate(Math.atan2(b[1]-a[1],b[0]-a[0]))
+ if(pool){
+   g.fillStyle='#53c4d9';g.fillRect(0,0,w,h)
+   for(let i=1;i<8;i++)line(g,[[w*i/8,1],[w*i/8,h-1]],.3,'#e4ffff')
+ }else{
+   const nx=soccer?1:Math.max(1,Math.round(w/17)),ny=soccer?1:Math.max(1,Math.round(h/30))
+   w/=nx;h/=ny
+   for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){
+    g.save();g.translate(i*w,j*h)
+    g.fillStyle=soccer?'#66985c':s.kind==='badminton'?'#599887':'#648d89'
+    g.fillRect(0,0,w,h)
+    if(soccer)for(let n=0;n<10;n+=2){g.fillStyle='#7ba759';g.fillRect(0,h*n/10,w,h/10)}
+    else {g.fillStyle=s.kind==='basketball'?'#b87059':'#477c77';g.fillRect(1,1,w-2,h-2)}
+    g.lineWidth=soccer?.45:.23;g.strokeStyle='#fff8e2';g.strokeRect(1,1,w-2,h-2)
+    g.beginPath();g.moveTo(1,h/2);g.lineTo(w-1,h/2);g.stroke()
+    g.beginPath();g.arc(w/2,h/2,w*.125,0,Math.PI*2);g.stroke()
+    for(let n=0;n<2;n++){
+      g.translate(w,h);g.rotate(Math.PI)
+      if(!soccer){g.fillStyle='#e0aa77';g.fillRect(w*.34,1,w*.32,h*.19)}
+      g.strokeRect(w*.21,1,w*.58,h*.16)
+      if(soccer)g.strokeRect(w*.36,1,w*.28,h*.057)
+    }
+    g.restore()
+   }
+ }
+ g.restore()
+}
+export function makeGround(d,scene){
+ const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{alpha:false})
+ const N=4096,S=d.size,rand=seeded(842)
+ canvas.width=canvas.height=N
+ g.translate(N/2,N/2);g.scale(N/S,N/S);g.lineCap=g.lineJoin='round'
+ g.fillStyle='#a3b47b';g.fillRect(-S/2,-S/2,S,S)
+ for(let i=0;i<2200;i++){
+   const x=(rand()-.5)*S,z=(rand()-.5)*S
+   g.fillStyle=['#9da873','#91a56a','#abaf73','#809a69','#bdba82'][i%5]+'77'
+   g.fillRect(x,z,30+rand()*100,14+rand()*55)
+ }
+ area(g,[d.edge],'#a8bb73','#c0be97',4)
+ for(const s of d.surfaces){
+   if(s.kind==='forest')area(g,s.poly,'#849f61')
+   if(s.kind==='grass')area(g,s.poly,'#a7be69')
+ }
+ for(let i=0;i<43000;i++){
+   const x=(rand()-.5)*S,z=(rand()-.5)*S
+   g.fillStyle=i%2?'rgba(232,214,128,.085)':'rgba(76,100,54,.062)'
+   g.beginPath();g.ellipse(x,z,rand()*19+1,rand()*12+1,rand()*3,0,2*Math.PI);g.fill()
+ }
+ for(const s of d.surfaces){
+   if(s.kind==='water'){
+     area(g,s.poly,'#398e99','#d7c69e',4)
+     g.save();g.clip('evenodd')
+     for(let w=18;w>=2;w-=3){
+       g.lineWidth=w;g.strokeStyle='#94dfc425';g.stroke()
+     }
+     for(let i=0;i<18500;i++){
+       g.fillStyle=i%3?'#d5fef242':'#296c862b'
+       g.fillRect(rand()*1200-600,rand()*1200-600,rand()*6,.5)
+     }
+     g.restore()
+   }else if(s.kind==='track'){
+     area(g,s.poly,'#bf6651','#ddcec1',2)
+     for(let i=1;i<6;i++){
+       g.save();g.translate(-82,80);g.scale(1-i*.029,1-i*.016);g.translate(82,-80)
+       g.beginPath();path(g,s.poly[0]);g.strokeStyle='#edd3b7';g.lineWidth=.28;g.stroke();g.restore()
+     }
+   }else if(s.kind==='parking')area(g,s.poly,'#afafa2','#ded5bd',3)
+   else if(['soccer','pitch','basketball','swimming_pool','badminton'].includes(s.kind))field(g,s)
+ }
+ for(const b of d.buildings)for(const p of b.rings)area(g,[p],'#b9b39f','#d4cbb4',8)
+ // Sidewalks underneath connected asphalt and pedestrian networks.
+ for(const r of d.roads)line(g,r.path,r.width+(r.width>=5?3.3:1.15),'#ded6bf')
+ for(const r of d.roads)if(r.width<5)line(g,r.path,r.width,r.width===3?'#c28b72':'#d4ac86')
+ for(const r of d.roads)if(r.width>=5)line(g,r.path,r.width,'#8c908d')
+ g.lineCap='butt'
+ for(const r of d.roads)if(r.width>=6){
+   g.setLineDash([3,5]);line(g,r.path,.21,'#f9ecc9');g.setLineDash([])
+   if(r.width>=7&&distance(r.path[0],r.path[1])>20){
+    const [a,b]=r.path;g.save();g.translate(...a);g.rotate(Math.atan2(b[1]-a[1],b[0]-a[0]))
+    g.fillStyle='#edead9'
+    for(let i=-r.width/2+.5;i<r.width/2-.4;i+=1)g.fillRect(6,i,2.5,.48)
+    g.restore()
+   }
+ }
+ // Dappled contact shadows on the ground.
+ function shade(x,z,r,alpha){
+   const gr=g.createRadialGradient(x,z,r*.1,x,z,r)
+   gr.addColorStop(0,'rgba(38,48,30,'+alpha+')');gr.addColorStop(1,'rgba(30,42,31,0)')
+   g.fillStyle=gr;g.fillRect(x-r,z-r,2*r,2*r)
+ }
+ for(const [x,z,h] of d.nature.trees)shade(x,z,h*.58,.47)
+ for(const b of d.buildings)for(const p of b.rings){
+    for(let j=0;j<5;j++)area(g,[p],'#a19b89','#493b3620',j*2+1)
+ }
+ const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
+ const geo=new T.PlaneGeometry(S,S,168,168);geo.rotateX(-Math.PI/2)
+ const pos=geo.attributes.position
+ for(let i=0;i<pos.count;i++)pos.setY(i,d.ground(pos.getX(i),pos.getZ(i)))
+ geo.computeVertexNormals()
+ const grain=new Uint8Array(256*256*4)
+ for(let i=0;i<grain.length;i+=4){
+   const a=rand()*63+182
+   grain.set([a,a,a,255],i)
+ }
+ const detail=new T.DataTexture(grain,256,256)
+ detail.wrapS=detail.wrapT=T.RepeatWrapping;detail.magFilter=T.LinearFilter
+ detail.generateMipmaps=true;detail.minFilter=T.LinearMipmapLinearFilter;detail.needsUpdate=true
+ const mat=new T.MeshLambertMaterial({map:tex})
+ mat.userData.detail=detail
+ mat.onBeforeCompile=shader=>{
+   shader.uniforms.grain={value:detail}
+   shader.fragmentShader='uniform sampler2D grain;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    diffuseColor.rgb*=texture2D(grain,vMapUv*85.).rgb*1.19;
+   `)
+ }
+ const plane=new T.Mesh(geo,mat);plane.receiveShadow=true;scene.add(plane)
+ const rim=new T.Mesh(new T.PlaneGeometry(16000,16000).rotateX(-Math.PI/2),new T.MeshLambertMaterial({color:0x9bae7a}))
+ rim.position.y=-29;scene.add(rim)
+ return {plane,mat}
+}
+
+export function baseMap(d){
+ const c=document.createElement('canvas'),g=c.getContext('2d')
+ c.width=c.height=1600;g.translate(800,800);g.scale(1600/d.size,1600/d.size)
+ g.fillStyle='#e9e8de';g.fillRect(-d.size/2,-d.size/2,d.size,d.size)
+ g.lineJoin=g.lineCap='round'
+ area(g,[d.edge],'#e1e8d4','#b7bba8',2)
+ const colors={forest:'#b8d3b1',water:'#86c9de',grass:'#cae1a5',parking:'#d6d5cd',soccer:'#9cc08c',track:'#df9e87',swimming_pool:'#91cfde',garden:'#adcd9d'}
+ for(const s of d.surfaces)area(g,s.poly,colors[s.kind]||'#8bb9a9')
+ for(const r of d.roads)line(g,r.path,r.width+1,'#fffefa')
+ for(const b of d.buildings)for(const p of b.rings)area(g,[p],b.dorm?'#c3afa2':'#bb8e79','#a67d6c',1.4)
+ return c
+}
