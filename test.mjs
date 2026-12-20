@@ -1,3 +1,5 @@
+import {roofGeometry} from './src/roofs.js'
+import {roofFrame} from './src/architecture.js'
 import { build } from 'esbuild'
 import assert from 'node:assert/strict'
 import {beijing,clockText,sunAt} from './src/clock.js'
@@ -25,11 +27,17 @@ console.log('Beijing time, midnight, sunlight and season changes passed')
 
 
 const module = await build({entryPoints:['src/geography.js'],bundle:true,write:false,format:'esm'})
-const { geography } = await import('data:text/javascript;base64,'+Buffer.from(module.outputFiles[0].contents).toString('base64'))
+const { geography,inside } = await import('data:text/javascript;base64,'+Buffer.from(module.outputFiles[0].contents).toString('base64'))
 for (const campus of ['yanyuan','new','200']) {
  const d=geography(campus),old=d.isOld
- assert.equal(d.buildings.length,d.isMain?235:old?25:54)
- assert.equal(d.buildings.filter(b=>b.levels).length,d.isMain?190:old?0:15)
+ assert.equal(d.buildings.length,d.isMain?237:old?25:54)
+ assert.equal(d.buildings.filter(b=>b.levels).length,d.isMain?191:old?0:15)
+ const building=id=>d.buildings.find(b=>b.id===id)
+ assert.equal(new Set(d.buildings.map(b=>b.id)).size,d.buildings.length)
+ const parts=d.buildings.flatMap(b=>b.parts)
+ assert.equal(parts.length,d.isMain?112:0)
+ assert.equal(new Set(parts.map(p=>p.id)).size,parts.length)
+ assert.equal(d.buildings.filter(b=>b.parts.length).length,d.isMain?34:0)
  assert.equal(d.blocked(...d.start.slice(0,2)),false)
  assert.equal(d.blocked(9999,9999),true)
  for(const place of d.places) {
@@ -40,6 +48,31 @@ for (const campus of ['yanyuan','new','200']) {
    assert.equal(d.blocked(x,z),false,place.name)
  }
  for(const b of d.buildings) {
+   assert.ok(b.floors>=1&&b.height>0&&b.solids.length,b.name)
+   assert.equal(b.height,Math.max(...b.solids.map(v=>v.height)))
+   for(const {x,z,nx,nz} of b.doors){
+     assert.ok(!inside(x+nx,z+nz,b.poly),b.name+' door opens outside')
+     assert.ok(inside(x-nx*.25,z-nz*.25,b.poly),b.name+' door touches wall')
+   }
+   for(const v of b.solids){
+     assert.ok(v.wall>=v.min&&v.min>=0&&v.peak>=v.wall,b.name)
+     assert.ok(v.levels>0&&Number.isFinite(v.height)&&Number.isFinite(v.rise),b.name)
+     for(const ring of [v.poly,...v.courts||[]]){
+       assert.ok(ring.length>=3&&ring.flat().every(Number.isFinite),b.name)
+     }
+     if(!v.rise)continue
+     const frame=roofFrame(v.poly)
+     assert.ok(frame.w>=frame.d&&frame.d>0,b.name)
+     const roof=roofGeometry(v,v.wall,b.yanyuanLibrary)
+     if(!roof)continue // Nonrectangular roofs are handled by the footprint triangulator.
+     for(const key of ['position','normal','color']){
+       assert.ok(roof.attributes[key].array.every(Number.isFinite),b.name)
+       assert.equal(roof.attributes[key].count,roof.attributes.position.count,b.name)
+     }
+     roof.computeBoundingBox()
+     assert.ok(Math.abs(roof.boundingBox.max.y-v.height)<.01,b.name)
+     roof.dispose()
+   }
    for(const poly of b.rings){
      const [a,z]=poly[0]
      assert.ok(d.blocked(a,z),b.name)
@@ -48,11 +81,39 @@ for (const campus of ['yanyuan','new','200']) {
  }
  assert.ok(d.landmarks.every(Boolean))
  if(d.isMain){
+   assert.equal(d.buildings.filter(b=>b.doors.length).length,54)
+   assert.equal(d.buildings.flatMap(b=>b.doors).length,77)
+   const library=building(3249649)
+   assert.equal(library.parts.length,6)
+   assert.equal(library.base.height,20)
+   assert.equal(library.height,40)
+   assert.ok(library.measured)
+   for(const [x,z,peak] of [[20,125,40],[52,175,30],[45,70,30],[-25,150,25],[-55,125,20]]){
+     assert.equal(library.supportAt(x,z),peak)
+   }
+   assert.ok(d.support(62,123)>.65&&d.support(62,123)<.7)
+   assert.ok(d.support(39,124)>1.2&&d.support(39,124)<1.3)
+   const [x,z]=library.walk
+   const approach={mode:'explore',x,z,yaw:library.yaw,alt:eye,vy:0,flying:false}
+   motion().move(approach,d,0,69)
+   assert.ok(approach.x<41&&approach.alt>eye+1.2,'Walk up the east entrance steps')
+   assert.equal(building(240825562).height,37)
+   assert.equal(building(445012607).height,22)
+   assert.equal(building(1573362349).parts.length,3)
+   assert.equal(building(33457546).floors,4)
+   assert.ok(Math.abs(building(33457546).base.wall-21.9)<1e-6)
+   assert.equal(building(866277604).floors,1)
+   assert.equal(building(866277593).floors,2)
    assert.ok(d.blocked(33,-197),'Weiming Lake is water')
    assert.ok(!d.blocked(-425.6,-178.1),'Alumni Bridge can be crossed')
    assert.equal(d.blocked(152,-104),true,'Boya Tower is solid')
    assert.equal(d.blocked(-30,106),false,'Library courtyard is open')
  }else if(!old){
+   assert.equal(building(1013065606).height,34.7)
+   assert.equal(building(1013065606).floors,7)
+   assert.equal(building(1013065599).floors,2)
+   assert.equal(building(1013065647).height,20.4)
+   assert.equal(building(1013065647).floors,5)
    assert.ok(d.blocked(4,209),'Jing Lake is water')
    assert.ok(!d.blocked(4,209,30),'Can fly above Jing Lake')
    assert.ok(!d.blocked(-238,-204),'Zhixing Bridge can be crossed')

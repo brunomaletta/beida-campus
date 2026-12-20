@@ -1,3 +1,4 @@
+import './audit.mjs'
 import { build } from 'esbuild'
 import { readFileSync as read, writeFileSync as write } from 'node:fs'
 const script = await build({entryPoints:['src/app.js'],bundle:true,write:false,format:'iife',legalComments:'inline',target:'es2020',minify:true})

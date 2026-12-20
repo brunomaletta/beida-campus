@@ -1,0 +1,67 @@
+// Dimensions in metres. A building outline may describe only the podium.
+// Keep the base, wall and peak heights separate for stepped roofs.
+function section(raw,defaults){
+ const roof=raw.roof||defaults.roof
+ const sloped=roof&&roof!=='flat'
+ const levels=raw.levels||defaults.levels
+ const min=raw.minHeight||0
+ const rise=sloped?(raw.rise||Math.min(4,raw.height?raw.height*.22:levels*1.6+1)):0
+ const height=raw.height||Math.max(min+rise+1,levels*defaults.story+rise+(sloped?0:.65))
+ return {...raw,roof,levels,height,min,rise,peak:height,wall:height-rise}
+}
+export function architecture(b,defaults){
+ const base=section(b,defaults)
+ const parts=(b.parts||[]).map(p=>section(p,{...defaults,levels:p.levels||(
+   p.height?Math.max(1,Math.round((p.height-(p.rise||0)-(p.minHeight||0))/defaults.story)):defaults.levels)}))
+ const basePolys=b.rest||[{poly:b.poly,courts:b.courts}]
+ const solids=[...basePolys,...b.annex.map(poly=>({poly}))].map(r=>({...base,...r,courts:r.courts||[]}))
+ solids.push(...parts)
+ const highest=solids.reduce((best,p)=>p.height>best.height?p:best)
+ return {solids,parts,highest,base}
+}
+
+// The mapped long axis determines the ridge direction for rectangular roofs.
+export function roofFrame(poly){
+ let best
+ for(let k=0;k<poly.length;k++){
+  const [x,z]=poly[k],[u,v]=poly[(k+1)%poly.length]
+  if(Math.hypot(x-u,z-v)<.05)continue
+  const a=Math.atan2(v-z,u-x),c=Math.cos(a),s=Math.sin(a)
+  const U=poly.map(([x,z])=>x*c+z*s),V=poly.map(([x,z])=>z*c-x*s)
+  const a0=Math.min(...U),a1=Math.max(...U),b0=Math.min(...V),b1=Math.max(...V)
+  const w=a1-a0,h=b1-b0,area=w*h
+  if(best&&best.area<=area)continue
+  const mx=(a0+a1)/2,mz=(b0+b1)/2
+  best={x:mx*c-mz*s,z:mx*s+mz*c,a:w>=h?a:a+Math.PI/2,w:Math.max(w,h),d:Math.min(w,h),area}
+ }
+ return best
+}
+
+// Only use shared vertices on straight walls where the approach comes from
+// outside. A footpath endpoint is evidence for a door, not an access rule.
+export function pathDoors(roads){
+ const nodes=new Map()
+ for(const {path,width} of roads){
+   if(width>4||path.length<2)continue
+   for(const [a,b] of [[path[0],path[1]],[path.at(-1),path.at(-2)]]){
+     const key=a.join(',')
+     if(!nodes.has(key))nodes.set(key,[])
+     nodes.get(key).push(b)
+   }
+ }
+ return poly=>{
+   const doors=[]
+   for(let i=0;i<poly.length;i++){
+     const [x,z]=poly[i],paths=nodes.get(poly[i].join(','))
+     if(!paths)continue
+     const [a,b]=poly.at(i-1),[u,v]=poly[(i+1)%poly.length]
+     const left=Math.hypot(x-a,z-b),right=Math.hypot(u-x,v-z)
+     const span=Math.min(left,right)
+     if(span<1.42||((x-a)*(u-x)+(z-b)*(v-z))/(left*right)<.995)continue
+     const angle=Math.atan2(v-b,u-a),nx=Math.sin(angle),nz=-Math.cos(angle)
+     if(!paths.some(([p,q])=>(p-x)*nx+(q-z)*nz>.65*Math.hypot(p-x,q-z)))continue
+     doors.push({x,z,nx,nz,angle,width:Math.min(3.4,span*1.5),span})
+   }
+   return doors.sort((a,b)=>b.span-a.span)
+ }
+}

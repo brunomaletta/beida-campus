@@ -1,3 +1,5 @@
+import {eastLibrary,inPlaza} from './library.js'
+import {roofGeometry} from './roofs.js'
 import {winterTrees,snowCoating} from './winter.js'
 import {boyaTower} from './yanyuan.js'
 import {gatesModel} from './gates.js'
@@ -13,7 +15,7 @@ function pitchedRoof(geo,rings,rise){
    let dist=Infinity
    for(const ring of rings)for(let i=0;i<ring.length;i++)
     dist=Math.min(dist,nearLine(x,z,ring[i],ring[(i+1)%ring.length]))
-   vertices.push(x,z,-Math.min(rise,.21+dist*.46))
+   vertices.push(x,z,-dist)
  }
  function divide(a,b,c,n){
    if(n===0){emit(a);emit(b);emit(c);return}
@@ -23,13 +25,16 @@ function pitchedRoof(geo,rings,rise){
  }
  const p=i=>[xy.getX(i),xy.getY(i)]
  for(let i=0;i<idx.length;i+=3)divide(p(idx[i]),p(idx[i+1]),p(idx[i+2]),3)
+ let peak=0
+ for(let i=2;i<vertices.length;i+=3)peak=Math.max(peak,-vertices[i])
+ for(let i=2;i<vertices.length;i+=3)vertices[i]=rise*vertices[i]/(peak||1)
  const result=new T.BufferGeometry()
  result.setAttribute('position',new T.Float32BufferAttribute(vertices,3));result.computeVertexNormals()
  geo.dispose()
  return result
 }
 
-function facade(style){
+function facade(style,hue){
  const c=document.createElement('canvas'),g=c.getContext('2d')
  c.width=1024;c.height=512
  const lights=c.cloneNode(),mask=lights.getContext('2d'),lit=seeded(7838+style*203)
@@ -41,7 +46,7 @@ function facade(style){
   ['#ae6b54','#c8916e','#faf0d7','#344e5b'],
   ['#eee4d4','#f7f0dc','#f9f4e3','#578397']
  ][style]
- g.fillStyle=stone;g.fillRect(0,0,1024,512)
+ g.fillStyle=hue||stone;g.fillRect(0,0,1024,512)
  const rand=seeded(344)
  for(let j=0;j<2;j++){
   let y=j*256
@@ -125,7 +130,15 @@ export function model(d,scene){
  const tips=batch(scene,new T.ConeGeometry(1,1,8),new T.MeshLambertMaterial(),false)
  const crowns=batch(scene,new T.IcosahedronGeometry(1,0),foliage)
  const pines=batch(scene,new T.ConeGeometry(1,1,8),foliage)
- const materials=[0,1,2,3,4].map((style)=>new T.MeshLambertMaterial({...facade(style),side:T.DoubleSide}))
+ const materials=[],walls=new Map()
+ function wallMaterial(style,hue){
+   const key=style+':'+(hue||'')
+   if(!walls.has(key)){
+     const material=new T.MeshLambertMaterial({...facade(style,hue),side:T.DoubleSide})
+     materials.push(material);walls.set(key,material)
+   }
+   return walls.get(key)
+ }
  const targets=[]
  gatesModel(d,scene,box,light.add,targets)
  function nearGate(x,z){
@@ -134,77 +147,132 @@ export function model(d,scene){
     return Math.abs(l)<g.width+1&&r>=-8&&r<g.approach+6
    })
  }
+ const tileMat=snowCoating(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),winter)
  const roofMat=new Map()
- function structure(b,p,annex){
-   const idx=b.number, vintage=d.isOld
-   const isLib=b.name==='Library',isArch=(d.isNew&&[27,28,51].includes(idx))||(d.isMain&&isLib)
-   const traditional=d.isMain&&b.roof
-   const rise=traditional?Math.min(3.6,b.height*.28):0
-   const style=traditional?(b.center[1]<40?3:2):b.dorm?(vintage?3:idx%3===1?2:1):vintage?(isLib?0:3):isArch?0:[34,33,42,50,44,48].includes(idx)?2:idx%2===0?4:0
-   const h=b.top-rise-(annex?b.height*.19:0), floors=b.floors, floor=(b.height-.8)/floors
-   const roof=traditional?(b.green?0x447465:0x545b60):style===3?0x874431:style===1?0x8d5449:style===2?0x59626b:0xaeaaa0
+ function addSurface(geo,mat,b){
+   const mesh=new T.Mesh(geo,mat)
+   mesh.userData.place=b;targets.push(mesh);mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh)
+   return mesh
+ }
+ // Trace only the roof directly under a walker. Keep a simplified copy of
+ // the library's curved slope for collisions so we skip individual tile ribs.
+ const down=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0))
+ function roofSurface(mesh,volume,b){
+   let x0,z0,last
+   return (x,z)=>{
+     if(x===x0&&z===z0)return last
+     x0=x;z0=z
+     down.ray.origin.set(x,b.top+2,z)
+     const hit=down.intersectObject(mesh,false)[0]
+     last=hit?hit.point.y-b.datum:volume.wall
+     return last
+   }
+ }
+ function structure(b,volume){
+   const p=volume.poly,isLib=b.yanyuanLibrary
+   const highHall=d.isNew&&[27,28,51].includes(b.number)
+   const arena=volume.roof==='arena'
+   const traditional=volume.roof&&volume.roof!=='flat'&&!arena
+   const hue=volume.wallColor||b.wallColor
+   const style=arena?4:hue==='grey'?2:hue==='#fff0b8'?0:hue?3:isLib?0:d.isOld?(b.name==='Library'?0:3):
+     b.dorm?(d.isNew?0:1):traditional?(b.center[1]<40?3:2):highHall?0:b.kind==='office'?4:0
+   const h=b.datum+volume.wall,rise=volume.rise
+   const wallHeight=volume.wall-volume.min
+   const floors=isLib?(volume.min?1:4):volume.levels
+   const floor=Math.max(wallHeight/floors,2.35)
+   const color=volume.roofColor||b.roofColor
+   const roof=color?new T.Color(color).getHex():traditional?0x545b60:d.isOld?0x874431:0xaaa9a1
+   if(rise>0){
+     let cap=roofGeometry(volume,h,isLib),mesh
+     if(cap)mesh=addSurface(cap,tileMat,b)
+     else{
+       const plan=new T.Shape(p.map(q=>new T.Vector2(...q)))
+       plan.holes=(volume.courts||[]).map(r=>new T.Path(r.map(q=>new T.Vector2(...q))))
+       cap=pitchedRoof(new T.ShapeGeometry(plan),[p,...volume.courts||[]],rise)
+       cap.rotateX(Math.PI/2);cap.translate(0,h,0)
+       if(!roofMat.has(roof))roofMat.set(roof,snowCoating(new T.MeshLambertMaterial({color:roof,side:T.DoubleSide}),winter))
+       mesh=addSurface(cap,roofMat.get(roof),b)
+     }
+     if(isLib&&volume.roof!=='dome')mesh=new T.Mesh(roofGeometry(volume,h,true,true),tileMat)
+     volume.surface=roofSurface(mesh,volume,b)
+   }
+   if(wallHeight<=.01)return
    const wall=[],uv=[],pts=p.map(([x,z])=>new T.Vector2(x,z))
-   const courts=annex?[]:b.courts||[]
-   let longest=0,entry
+   const courts=volume.courts||[]
    for(const ring of [p,...courts]){
      for(let i=0;i<ring.length;i++){
        const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length],len=Math.hypot(u-x,v-z)
        if(len<.02)continue
        const a=Math.atan2(v-z,u-x),mx=(u+x)/2,mz=(z+v)/2
        const co=Math.cos(a),si=Math.sin(a),nx=si,nz=-co
-       const bottom=Math.min(d.ground(x,z),d.ground(u,v),h-b.height)-.5,tiles=Math.max(1,Math.round(len/(style===4?2.65:3.33)))
+       const bottom=volume.min?b.datum+volume.min:Math.min(d.ground(x,z),d.ground(u,v),b.datum)-.5,tiles=Math.max(1,Math.round(len/(style===4?2.65:3.33)))
        const l=tiles/8,t=(h-bottom)/(floor*2)
        wall.push(x,bottom,z,x,h,z,u,h,v, x,bottom,z,u,h,v,u,bottom,v)
        uv.push(l,1-t,l,1,0,1, l,1-t,0,1,0,1-t)
        box(mx,h-.12,mz,len+.3,.54,traditional?1.75:.67,traditional?0x732d23:0xf4ebd5,a)
        box(mx,h+.18,mz,len+.4,.32,traditional?2.24:.41,traditional?roof:0xe2d7be,a)
-       box(mx,(h-b.height+bottom)/2+.44,mz,len+.12,h-b.height-bottom+.93,.41,0xa29887,a)
-       if(style===0||style===4||style===2)box(mx,h-floor*.97,mz,len+.2,.33,.58,0xeee6d6,a)
-       if(isArch&&len>5){
+       if(!volume.min)box(mx,(b.datum+bottom)/2+.4,mz,len+.12,b.datum-bottom+.84,.41,0xa29887,a)
+       if(floors>1&&(style===0||style===4||style===2))box(mx,h-floor*.97,mz,len+.2,.33,.58,0xeee6d6,a)
+       if(arena&&len>5){
+         const count=Math.max(1,Math.round(len/7.7))
+         for(let k=0;k<count;k++){
+           const t=k*len/count
+           box(x+t*co+nx*.64,h-wallHeight*.5,z+t*si+nz*.64,1.22,wallHeight,1.48,0xc1bbb0,a)
+         }
+         for(const level of [0,1,3]){
+           box(mx+nx*.61,h-.75-level*floor,mz+nz*.61,len+1.1,1.55,1.56,0xd2ccbe,a)
+         }
+       }
+       if(highHall&&len>5){
          for(let j=0;j<len-1;j+=4.3){
            const w=x+j*co+nx*.4,q=z+j*si+nz*.4
-           box(w,h-b.height*.5,q,.83,b.height-.28,.97,0xf9f0db,a)
+           box(w,h-wallHeight*.5,q,.83,wallHeight-.28,.97,0xf9f0db,a)
            box(w,h-1.2,q,1.12,.6,1.26,0xe9dfc7,a)
          }
        }
-       const score=len*(.72+.26*nz)
-       if(ring===p&&score>longest&&len>6){entry={mx,mz,a,nx,nz,len};longest=score}
      }
    }
    const geo=new T.BufferGeometry()
    geo.setAttribute('position',new T.Float32BufferAttribute(wall,3))
    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals()
-   const faces=new T.Mesh(geo,materials[style])
-   const shape=new T.Shape(pts)
-   shape.holes=courts.map(ring=>new T.Path(ring.map(q=>new T.Vector2(...q))))
-   let capGeo=new T.ShapeGeometry(shape)
-   if(traditional)capGeo=pitchedRoof(capGeo,[p,...courts],rise)
-   capGeo.rotateX(Math.PI/2);capGeo.translate(0,h,0)
-   if(!roofMat.has(roof))roofMat.set(roof,snowCoating(new T.MeshLambertMaterial({color:roof,side:T.DoubleSide}),winter))
-   const cap=new T.Mesh(capGeo,roofMat.get(roof))
-   for(const mesh of [faces,cap]){mesh.userData.place=b;targets.push(mesh);mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh)}
-   // Roof service boxes and mechanical screens are illustrative.
-   const bounds=capGeo.boundingBox|| (capGeo.computeBoundingBox(),capGeo.boundingBox)
-   for(let j=0;!traditional&&j<14;j++){
-     const x=T.MathUtils.lerp(bounds.min.x,bounds.max.x,rand()),z=T.MathUtils.lerp(bounds.min.z,bounds.max.z,rand())
-     if(!inside(x,z,p)||along(x,z,p,4,true)||courts.some(r=>inside(x,z,r)))continue
-     const s=rand()*2+1.8
-     box(x,h+.62,z,s*1.5,1.2,s,0xc5c2b7)
-     box(x,h+1.28,z,s*1.5+.2,.21,s+.2,0xe0ded3)
-     box(x,h+1.45,z,s*.78,.17,s*.65,0x858683)
-   }
-   if(entry&&!annex&&!isArch&&h-b.top+b.height>4.15){
-     const {mx,mz,a,nx,nz,len}=entry,y=d.ground(mx,mz),w=Math.min(11,len*.48)
-     const build=(dist,dy,xs,ys,zs,col,shift=0)=>box(mx+nx*dist-nz*shift,y+dy,mz+nz*dist+nx*shift,xs,ys,zs,col,a)
-     build(.16,1.65,w,3.35,.56,0x385569)
-     build(1.9,3.8,w+1.5,.38,4.5,0xe5d8bc)
-     for(let k=-1;k<=1;k++)build(.47,1.66,.17,3.35,.2,0xe5e7df,k*w*.36)
-     for(let side of [-1,1])build(3.35,1.85,.34,3.7,.34,0xd9d6cb,side*w*.46)
-     if(b.zh)paintLabel(scene,b.zh,mx+nx*4.18,y+3.88,mz+nz*4.18,Math.min(7,w),a+Math.PI)
+   addSurface(geo,wallMaterial(style,hue||(b.dorm&&d.isNew?'#e0ded3':null)),b)
+   if(!rise){
+     const shape=new T.Shape(pts)
+     shape.holes=courts.map(ring=>new T.Path(ring.map(q=>new T.Vector2(...q))))
+     const capGeo=new T.ShapeGeometry(shape)
+     capGeo.rotateX(Math.PI/2);capGeo.translate(0,h,0)
+     if(!roofMat.has(roof))roofMat.set(roof,snowCoating(new T.MeshLambertMaterial({color:roof,side:T.DoubleSide}),winter))
+     addSurface(capGeo,roofMat.get(roof),b)
    }
  }
- d.buildings.forEach(b=>b.boya?boyaTower(b,scene,box,targets):b.rings.forEach((p,i)=>structure(b,p,i)))
+ for(const b of d.buildings){
+   if(b.boya){boyaTower(b,scene,box,targets);continue}
+   for(const part of b.solids)structure(b,part)
+   for(const door of b.doors){
+     if(b.yanyuanLibrary&&inPlaza(door.x,door.z))continue
+     doorFrame(box,b,d,door)
+   }
+   if(b.yanyuanLibrary)eastLibrary(b,scene,box,light.add,targets)
+ }
  if(d.isNew){
+   // Xinyuan Dining Hall. The campus guide shows stacked dining rooms,
+   // pale vertical sunshades above a broad glazed entry and a deep canopy.
+   const hall=d.buildings.find(b=>b.id===1013065599)
+   const base=hall.datum,x=hall.center[0],z=-261.43
+   const stone=0xe1ded7,glass=0x374951
+   box(x,base+5.06,z,54.4,10.16,.45,stone)
+   box(x,base+7.31,z+.28,52,4.04,.29,glass)
+   for(let j=-16;j<=16;j++){
+     box(x+j*1.59,base+7.36,z+.64,.65,4.25,.98,stone)
+     box(x+j*1.59+.79,base+7.36,z+.43,.05,4.05,.14,0x819093)
+   }
+   box(x,base+2.5,z+.36,52,4.09,.35,glass)
+   for(let j=-16;j<=16;j++)box(x+j*1.6,base+2.46,z+.64,.13,4.13,.17,stone)
+   for(let j=-4;j<=4;j++)box(x+j*6.4,base+2.4,z+.7,.79,4.78,.93,stone)
+   box(x,base+4.73,z+1.6,54.4,.69,3.75,stone)
+   box(x,base+4.56,z+3.2,22,.46,6.77,0x757774)
+   box(x,base+4.89,z+3.2,22.4,.22,6.94,stone)
+   paintLabel(scene,'馨园食堂',x,base+5.45,z+6.73,7.75,0)
    // Portico on the south-facing concave side of the library.
    const y=d.ground(107,-133),h=d.buildings[28].top
    box(107,y+4,-136,24,8,2.6,0x375166)
@@ -240,7 +308,7 @@ export function model(d,scene){
    if(r.width<5||r.bridge)continue
    for(let j=9;j<l-4;j+=31){
     const px=x+co*j-si*(r.width/2+.68),pz=z+si*j+co*(r.width/2+.68),y=d.ground(px,pz)
-    if(nearGate(px,pz))continue
+    if(nearGate(px,pz)||d.isMain&&inPlaza(px,pz))continue
     box(px,y+2.65,pz,.15,5.3,.15,0x4a5454,a)
     box(px+si*.55,y+5.35,pz-co*.55,.29,.15,1.32,0x455159,a)
     light.add(px+si*.93,y+5.22,pz-co*.93,.34,.18,.78,0xffe4ad,a)
@@ -256,7 +324,7 @@ export function model(d,scene){
  const spring=[0x79ad54,0x549047,0x84ac54,0x91b854,0xdccdae,0xe7aaad,0xe8bab1,0xa3bd50,0x81a543,0x65913c]
  const keys=[]
  function tree(x,z,h,far=false){
-   if(nearGate(x,z))return
+   if(nearGate(x,z)||d.isMain&&inPlaza(x,z))return
    if(d.isMain&&x>94&&x<151&&Math.abs(z+97.64+(x-95.76)*.125)<4)return
    const y=d.ground(x,z),w=h*(.255+rand()*.142),pine=rand()<.18,k=Math.floor(rand()*10)
    trunks.add(x,y+h*.29,z,h*.026,h*.59,h*.026,0x664d37)
@@ -277,6 +345,7 @@ export function model(d,scene){
    }
  }
  for(const p of d.nature.trees){
+   if(d.isNew&&Math.abs(p[0]-37.53)<12&&p[1]<-249&&p[1]>-262)continue
    if(d.isNew && Math.abs(p[0]-107)<11 && p[1]<-93 && p[1]>-139)continue
    tree(...p)
  }
@@ -310,4 +379,22 @@ export function model(d,scene){
    canopy.instanceColor.needsUpdate=true
  }
  return {targets,season,materials,lamps,updateTrees:bare.update,ground:ground.plane}
+}
+
+function doorFrame(box,b,d,door){
+ const {x,z,angle,nx,nz,width:w}=door,ground=d.ground(x,z)
+ const h=Math.min(2.86,b.base.wall*.78)
+ function panel(u,y,v,width,height,depth,color){
+   box(x+nx*v-nz*u,ground+y,z+nz*v+nx*u,width,height,depth,color,angle)
+ }
+ const stone=0xbcb6a6,frame=0x41494a
+ panel(0,h*.5,.17,w+.4,h+.25,.47,stone)
+ panel(0,h*.5,.43,w,h,.11,frame)
+ for(const sign of [-1,1]){
+   panel(w*.25*sign,h*.49,.5,w*.5-.12,h-.23,.05,0x466171)
+   panel(sign*.145,1.14,.58,.046,.68,.075,0xd8c594)
+ }
+ panel(0,h*.79,.54,w,.09,.08,frame)
+ panel(0,h+.18,.42,w+.78,.2,1.02,stone)
+ panel(0,.055,.68,w+.61,.11,1.38,stone)
 }

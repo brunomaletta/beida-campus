@@ -1,3 +1,4 @@
+import {plazaPoint,inPlaza} from './library.js'
 import * as T from 'three'
 import {seeded,distance,inside} from './geography.js'
 
@@ -114,13 +115,15 @@ export function makeGround(d,scene){
     g.restore()
    }
  }
+ const approach=d.isMain?[[plazaPoint(-6,31),plazaPoint(6,31),plazaPoint(6,49),plazaPoint(-6,49)]]:null
+ if(approach)area(g,approach,'#c8c1af','#ded5c3',.65)
  // Dappled contact shadows on the ground.
  function shade(x,z,r,alpha){
    const gr=g.createRadialGradient(x,z,r*.1,x,z,r)
    gr.addColorStop(0,'rgba(38,48,30,'+alpha+')');gr.addColorStop(1,'rgba(30,42,31,0)')
    g.fillStyle=gr;g.fillRect(x-r,z-r,2*r,2*r)
  }
- for(const [x,z,h] of d.nature.trees)shade(x,z,h*.58,.47)
+ for(const [x,z,h] of d.nature.trees)if(!d.isMain||!inPlaza(x,z))shade(x,z,h*.58,.47)
  for(const b of d.buildings)for(const p of b.rings){
     for(let j=0;j<5;j++)area(g,[p],'#a19b89','#493b3620',j*2+1)
  }
@@ -152,6 +155,7 @@ export function makeGround(d,scene){
    if(gate.grand)line(m,[pos(0,-75),pos(0,70)],5.6,'#500000')
  }
  m.lineCap=m.lineJoin='round'
+ if(approach)area(m,approach,'#630000')
  for(const r of d.roads)line(m,r.path,r.width+.55,r.width<5?'#640000':'#250000')
  const mask=new T.CanvasTexture(cover)
  const winter={value:0}

@@ -231,7 +231,8 @@ function labels(){
    if(b===picked)pr=-2
    const range=Math.hypot(state.x-x,state.z-z)
    if(b.gate&&b!==picked&&!b.west)pr=isMap?-.7:range<160?-.5:7.5
-   if(b.gate&&state.mode==='explore'&&range<42){el.hidden=true;continue}
+   if(state.mode==='orbit'&&picked?.rings&&b!==picked){el.hidden=true;continue}
+   if(state.mode==='explore'&&((b.gate&&range<42)||(b.yanyuanLibrary&&range<155))){el.hidden=true;continue}
    const detail=isMap?scale()>1.5:state.mode==='orbit'?state.dist<280:true
    if((!$('showLabels').checked&&b!==picked)||(pr===-1&&(!detail||!b.zh||range>260))){el.hidden=true;continue}
    if(!isMap){
@@ -272,7 +273,7 @@ function walkTo(place){
    state={...state,mode:'explore',x,z,yaw:place.yaw,alt:eye,pitch:-.075,flying:false,vy:0,lastFloor:0,sneak:false}
    clearPick();modesUI();return
  }
- const [a,b]=place.center
+ const [a,b]=place.focus||place.center
  if(place.walk){
    const [x,z,pitch]=place.walk
    state={...state,mode:'explore',x,z,yaw:Math.atan2(a-x,z-b),alt:eye,pitch,flying:false,vy:0,lastFloor:0,sneak:false}
@@ -302,7 +303,7 @@ function walkTo(place){
 function pick(b){
  interrupt();clearPick();closePops();search.value=''
  picked=b
- if(b.rings){
+ if(b.rings&&!b.parts.length&&!b.base.rise){
   const pts=[]
   for(const ring of b.rings)ring.forEach(([x,z],i)=>{
    const [u,v]=ring[(i+1)%ring.length]
@@ -313,17 +314,17 @@ function pick(b){
   selectedLine=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xc83125}))
   scene.add(selectedLine)
  }
- const [x,z]=b.center
+ const [x,z]=b.yanyuanLibrary&&state.mode!=='map'?b.focus:b.center
  if(state.mode==='map')animateTo({x,z,zoom:Math.max(state.zoom,2)})
  else if(state.mode==='explore')walkTo(b)
  else{
-   const dist=b.boya?75:b.gate?b.radius*2.25:lim(b.radius*2.65+48,85,360)
-   animateTo({x,z,dist,pitch:b.gate?.215:b.boya?.28:.57,alt:(b.height||0)*.42,yaw:b.boya?1.17:b.yaw||0})
+   const dist=b.yanyuanLibrary?Math.max(100,145/camera.aspect):b.boya?75:b.gate?b.radius*2.25:lim(b.radius*2.65+48,85,360)
+   animateTo({x,z,dist,pitch:b.yanyuanLibrary?.15:b.gate?.215:b.boya?.28:.57,alt:(b.height||0)*.42,yaw:b.boya?1.17:b.yaw||0})
  }
  if(!picked)return
  $('poi').innerHTML='<button class="close" aria-label="Close place">'+ico('close')+'</button><small>'+data.name+'</small><h2>'+b.name+'</h2><span>'+b.zh+'</span>'+
  (b.gate?'<p>'+(b.node?'Mapped entrance':'Approximate location')+' · Modeled exterior</p>':'')+
- (b.rings?'<p>'+b.floors+' floors'+(b.levels?'':' (estimated)')+' · '+(b.measured?b.height+' m mapped':'~'+Math.round(b.height)+' m high')+'</p>':'')+
+ (b.rings?'<p>'+(b.xinyanLibrary?'7 floors, 9 in part':b.floors+(b.floors===1?' floor':' floors')+(b.levelSource?'':' (est.)'))+' · '+(b.measured?b.height+' m':'~'+Math.round(b.height)+' m')+'</p><p>'+b.source+(b.yanyuanLibrary?' · East & West buildings':b.boya?'':b.parts.length?' · '+b.parts.length+' mapped sections':' · Modeled exterior')+'</p>':'')+
  '<div class="tags"><button data-view="front">Front</button><button data-view="side">Side</button><button data-view="back">Back</button><button data-view="roof">Top</button></div>'+
  '<button class="primary">'+ico('walk')+'Walk here</button>'
  $('poi').hidden=false
@@ -332,7 +333,9 @@ function pick(b){
  all('[data-view]').forEach(el=>el.onclick=()=>{
   const view=el.dataset.view
   if(state.mode!=='orbit')state={...resetCamera(),x,z,dist:220}
-  animateTo({x,z,pitch:view==='roof'?1.567:.17,yaw:(b.yaw||0)+(view==='side'?pi/2:view==='back'?pi:0),dist:b.gate?b.radius*2.05:b.radius*2.5+47,alt:(b.height||0)*.5})
+  const front=b.yanyuanLibrary&&view==='front'
+  const [cx,cz]=front?b.focus:b.center
+  animateTo({x:cx,z:cz,pitch:view==='roof'?1.567:.17,yaw:(b.yaw||0)+(view==='side'?pi/2:view==='back'?pi:0),dist:front?Math.max(100,145/camera.aspect):b.gate?b.radius*2.05:b.radius*2.5+47,alt:(b.height||0)*.5})
   modesUI()
  })
  modesUI()
@@ -364,7 +367,7 @@ function results(){
 function credits(){
  dialog.querySelector('article').innerHTML=`<h2>About the campuses</h2>
  <p>An independent 3D interpretation of Peking University in Haidian and Changping, Beijing. Building outlines, streets, water and fields are based on <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a>. Data are available under <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank">ODbL 1.0</a> in the <a href="https://github.com/brunomaletta/beida-campus/tree/main/src" target="_blank">project repository</a>.</p>
- <p>Most heights are estimates. Roofs, façades, gates, tree locations and furnishings are illustrative. Use this model for exploration only. It does not show reliable access routes.</p>
+ <p>The <a href="https://github.com/brunomaletta/beida-campus/blob/main/BUILDINGS.md" target="_blank" rel="noreferrer">building register</a> links each model to its sources. Most heights are estimates. Façades and roof details are approximate. Use this model for exploration only. It does not show reliable access routes.</p>
  <p>Tree cover adapted from <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank">Meta & WRI CHMv2</a> (2026, CC BY 4.0). Source imagery for CHM © 2016 Vantor. Elevations and mountain silhouettes adapted from the Copernicus DEM.</p>
  <p>Produced using Copernicus WorldDEM™-30 and WorldDEM™-90 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA. All rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus DEM.</p>
  <p>Inspired by <a href="https://sldyns.github.io/PKU-3D/?view=campus" target="_blank">Kun Qian’s PKU-3D</a>. Built using Three.js and Manrope. <a href="https://github.com/brunomaletta/beida-campus" target="_blank">Source & credits</a>.</p>`
@@ -699,7 +702,10 @@ try{
  const campus=requested==='200'||requested==='old'?'200':['new','xinyanyuan'].includes(requested)?'new':'yanyuan'
  resize();initCampus(campus);restore();controls()
  const entrance=data.entrances.find(g=>g.key===params.get('gate')+'-gate')
+ const requestedBuilding=data.buildings.find(b=>String(b.id)===params.get('building'))
  if(entrance)walkTo(entrance)
+ else if(params.get('place')==='library')walkTo(data.buildings.find(b=>b.name==='Library'))
+ else if(requestedBuilding&&!params.has('view'))pick(requestedBuilding)
  requestAnimationFrame(loop)
 }catch(err){
  console.error(err);$('load').textContent='Could not start the 3D viewer. Enable WebGL 2 in your browser and reload.'

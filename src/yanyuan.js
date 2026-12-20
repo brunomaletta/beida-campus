@@ -59,6 +59,7 @@ export function westGate(scene,gate,part,y){
 
 export function boyaTower(b,scene,box,targets){
  const [x,z]=b.center,y=b.top-b.height
+ const scale=b.height/31
  const mat=new T.MeshLambertMaterial({vertexColors:true})
  const xyz=[],colors=[]
  // Each tapered octagon has eight faces. The stacked ledges share one draw call.
@@ -66,7 +67,7 @@ export function boyaTower(b,scene,box,targets){
    const tint=new T.Color(color)
    const vertex=(u,h,r)=>{
     const a=(u+.5)*Math.PI/4-.042
-    xyz.push(x+Math.sin(a)*r,y+h,z+Math.cos(a)*r)
+    xyz.push(x+Math.sin(a)*r,y+h*scale,z+Math.cos(a)*r)
     colors.push(tint.r,tint.g,tint.b)
    }
    for(let i=0;i<8;i++){
@@ -84,12 +85,12 @@ export function boyaTower(b,scene,box,targets){
    ring(v+.86,v+1.59,r-.19,r-.225,0xb9ae9f)
    for(let j=0;j<8;j++){
     const a=j*Math.PI/4-.042,offset=(r-.18)*.924
-    box(x+offset*Math.sin(a),y+v+1.21,z+offset*Math.cos(a),.37,.6,.075,0x36332c,-a)
+    box(x+offset*Math.sin(a),y+(v+1.21)*scale,z+offset*Math.cos(a),.37,.6,.075,0x36332c,-a)
     if(i===0){
      const X=x+4.94*Math.sin(a),Z=z+4.94*Math.cos(a)
-     box(X,y+3.5,Z,1.53,4.9,.35,0x806c5c,-a)
-     box(X,y+3.2,Z,1.17,4.3,.42,0x423832,-a)
-     box(X,y+6.25,Z,2.1,.22,.64,0xc0b198,-a)
+     box(X,y+3.5*scale,Z,1.53,4.9*scale,.35,0x806c5c,-a)
+     box(X,y+3.2*scale,Z,1.17,4.3*scale,.42,0x423832,-a)
+     box(X,y+6.25*scale,Z,2.1,.22,.64,0xc0b198,-a)
     }
    }
  }

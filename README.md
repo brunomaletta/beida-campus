@@ -2,11 +2,13 @@
 
 Explore three sites in Beijing in one browser viewer.
 
-| Campus | Area | Mapped buildings | With floor counts | With heights |
+| Campus | Area | Mapped buildings | Recorded floors | Recorded heights |
 | --- | --- | ---: | ---: | ---: |
-| [Yanyuan · 燕园](https://brunomaletta.github.io/beida-campus/?campus=yanyuan) | Haidian, main campus | 235 | 190 | 76 |
-| [Xinyanyuan · 新燕园](https://brunomaletta.github.io/beida-campus/?campus=new) | Machikou, Changping | 54 | 15 | 1 |
+| [Yanyuan · 燕园](https://brunomaletta.github.io/beida-campus/?campus=yanyuan) | Haidian, main campus | 237 | 210 | 79 |
+| [Xinyanyuan · 新燕园](https://brunomaletta.github.io/beida-campus/?campus=new) | Machikou, Changping | 54 | 18 | 3 |
 | [Changping No. 200 · 昌平校区](https://brunomaletta.github.io/beida-campus/?campus=200) | Shisanling, Changping | 25 | 0 | 0 |
+
+[Walk up to Yanyuan Library](https://brunomaletta.github.io/beida-campus/?campus=yanyuan&place=library&season=Autumn&hour=9.3) or [inspect its roof and wings](https://brunomaletta.github.io/beida-campus/?campus=yanyuan&building=3249649&season=Autumn&hour=9.3). The [building register](BUILDINGS.md) opens all 316 buildings individually and marks estimates. Counts include dimensions recorded for individual sections and in published project documents.
 
 Start at [Yanyuan’s West Gate](https://brunomaletta.github.io/beida-campus/?campus=yanyuan&gate=west) or [Xinyanyuan’s South Gate](https://brunomaletta.github.io/beida-campus/?campus=new&gate=south).
 
@@ -53,13 +55,24 @@ Select **Snow** under **Weather** in the clock panel to start falling snow. This
 
 Open `index.html` in a browser with WebGL 2. The viewer, campus data, font and rendering engine are bundled into that file. No API key, network connection, server or install is required to explore. Link sharing points to the hosted version when running from a local file.
 
-To edit the source, use Node.js 20 or later and run `npm ci`, then `npm test` and `npm run build`. The build replaces `index.html`. Commit the regenerated file with any changes. GitHub Pages serves the root of the `gh-pages` branch. Publish the same build with `git push origin main:gh-pages` after updating `main`.
+To edit the source, use Node.js 20 or later and run `npm ci`, then `npm test` and `npm run build`. The build regenerates `index.html` and the building register. Run `node audit.mjs` to update just the register. Commit the regenerated file with any changes. GitHub Pages serves the root of the `gh-pages` branch. Publish the same build with `git push origin main:gh-pages` after updating `main`.
 
 ## What the model represents
 
 This is an independent visualization for exploration. It should not be used for navigation. Building counts include multi-part footprints. Yanyuan covers the main university boundary and includes Weiming Lake, Boya Tower, the library and the Jingyuan courtyards. Ground-level movement follows gently smoothed terrain. The collision model uses the campus boundary, building outlines and water with exceptions for mapped bridges. Small props and plants are decorative. Interiors are not represented.
 
-Heights without map tags are estimates. Façades, gate designs, materials, planting and lighting are approximations. A few unnamed buildings have numbered display names. The map may omit buildings, reflect a different use or show a site under construction. The skyline uses angular profiles from three distance bands. Local elevations are smoothed and leveled near the lake. The outlying scenery is illustrative.
+The Yanyuan dataset includes 112 mapped sections on 34 outlines. The model keeps separate walls, roof heights and courtyards where specified. For example, the library combines a 20 m base with six overlapping upper sections. The east entrance has a custom façade and walkable steps. The pitch, ornament and window details are visual reconstructions. The west wing is less detailed.
+
+The [register](BUILDINGS.md) distinguishes published or mapped values from estimates. Recorded dimensions are not a survey. Mapped heights may conflict with construction notices or have changed since publication. The model uses the highest section for each building. Missing heights are estimated from the floor count, building use and roof type. In particular, the No. 200 map extract lacks heights and floor counts. A roof shape alone does not determine ridge direction, eave depth or exact slope. Most buildings use repeated window patterns. Where a mapped footpath ends on a straight wall at a shared map vertex, the viewer infers a possible doorway. These details are illustrative and do not indicate real entrances or public access. Small features, gate designs, materials, planting and lighting are approximations. A few unnamed buildings have numbered display names. The map may omit buildings, reflect a different use or show a site under construction. The skyline uses angular profiles from three distance bands. Local elevations are smoothed and leveled near the lake. The outlying scenery is illustrative.
+
+### Architectural references and limitations
+
+- **Yanyuan Library** uses the [building outline](https://www.openstreetmap.org/relation/3249649) and its [40 m roof](https://www.openstreetmap.org/way/1573219395). The [Architectural Society of China’s account of the east wing](https://www.chinaasc.org.cn/news/127792.html), [PKU’s renovation report](https://lib.pku.edu.cn/2xxzzfw/26xwgg/261xwlb/bd5645.htm) and [Kent Wang’s façade photograph](https://commons.wikimedia.org/wiki/File:PekingUniversityPic5.jpg) informed the entrance, canopy, upper gallery and eaves.
+- **Boya Tower** uses the [PKU heritage record](https://fdcb.pku.edu.cn/yyww/wwxx/0322a24e16a748928a26e260ff721b76.htm) and mapped tower section for its 37 m height. The surrounding 31 m outline understates the tip.
+- **The Olympic gymnasium** follows the [Beijing construction record](https://zjw.beijing.gov.cn/bjjs/kjcxytg/jzyxjsyysfgc/ysgs/743807816/index.shtml) for its four above-ground floors and 21.9 m eaves, and a [construction description](https://ziliao.co188.com/p63296327.html) for the 33.3 m structural peak. The [dual curved ridges](https://news.pku.edu.cn/info/7191/805281.htm) and [24 m wide, 7 m high skylight](https://www.bit.edu.cn/xww/mtlg/a157648.htm) use an approximate radial mesh.
+- **Yannan Garden** uses [PKU’s house descriptions](https://fdcb.pku.edu.cn/yyww/wwxx/6b647accaf9a47c789793d785785200c.htm) for the two-storey houses at 51–54, 60 and 61, and the single-storey house at 62. Some houses lack distinct map outlines. The register describes a recessed plan at No. 62 but the map shows a rectangle. The model retains the mapped outline pending a dimensioned plan.
+- **Lee Shau Kee Humanities Center** uses [the project’s three above-ground floors](https://jjgcb.pku.edu.cn/gcjs/jgxmly/42040.htm) as an estimate for individual wings. Their [roof profiles](https://m.thepaper.cn/newsDetail_forward_3147193) are simplified.
+- **Xinyanyuan** uses PKU notices for its [library](https://jjgcb.pku.edu.cn/docs/20240627180112952216.pdf) and [Jiande Sports Center](https://jjgcb.pku.edu.cn/docs/2026-03/969debff9eda40b5a292fd3cfbf45fef.pdf). The library has seven above-ground floors with nine in part. The model shows the 34.7 m overall envelope and seven main levels. The location of the extra levels remains unverified. [Xinyuan Dining Hall](https://www.cpc.pku.edu.cn/info/1043/1077.htm) has two dining levels. The entrance orientation and height are estimated.
 
 ## Sources and credits
 
