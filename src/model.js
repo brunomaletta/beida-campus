@@ -246,10 +246,10 @@ export function model(d,scene){
        const l=tiles/8,t=(h-bottom)/(floor*2)
        wall.push(x,bottom,z,x,h,z,u,h,v, x,bottom,z,u,h,v,u,bottom,v)
        uv.push(l,1-t,l,1,0,1, l,1-t,0,1,0,1-t)
-       box(mx,h-.12,mz,len+.3,.54,traditional?1.75:.67,traditional?0x732d23:0xf4ebd5,a)
        // Flared eaves already have a fascia. Keep the flat parapet below
        // the tiles on shallow slopes to avoid a band cutting through them.
        const flared=volume.roof==='tiered'||volume.roof==='pyramidal'&&p.length===8
+       box(mx,h-(flared?.42:.12),mz,len+.3,.54,traditional?1.75:.67,traditional?0x732d23:0xf4ebd5,a)
        if(!flared)box(mx,h+.18,mz,len+.4,.32,traditional?2.24:.41,traditional?roof:0xe2d7be,a)
        if(!volume.min)box(mx,(b.datum+bottom)/2+.4,mz,len+.12,b.datum-bottom+.84,.41,0xa29887,a)
        if(floors>1&&(style===0||style===4||style===2))box(mx,h-floor*.97,mz,len+.2,.33,.58,0xeee6d6,a)
