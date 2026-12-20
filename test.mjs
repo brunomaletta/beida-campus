@@ -233,3 +233,49 @@ for(const campus of ['yanyuan','new','200']){
  assert.ok(!roof.flying);close(roof.alt,eye+d.support(x,z))
  console.log(d.name+' passed camera-relative D/A in 12 views and jump, flight, descent, landing, sneak and rooftop checks')
 }
+
+import {boyaGeometry,tiers} from './src/boya.js'
+import {sceneIndex,surface,closest} from './src/sight.js'
+import {BoxGeometry,DoubleSide,Mesh,MeshBasicMaterial,Raycaster} from 'three'
+
+// The structural envelope stays nearly vertical. The eaves tilt up at
+// their ends, and the finial is included in the documented total height.
+const campus=geography('yanyuan')
+const tower=campus.buildings.find(b=>b.boya)
+const library=campus.buildings.find(b=>b.yanyuanLibrary)
+const towerMesh=boyaGeometry(tower)
+assert.equal(tiers.length,13)
+assert.equal(tiers[12].y,32)
+assert.ok(tiers.every(t=>t.edge>=tiers[0].edge*.9&&t.wall>=tiers[0].wall*.95))
+towerMesh.computeBoundingBox()
+close(towerMesh.boundingBox.max.y,tower.datum+37)
+for(const key of ['position','normal','color','uv'])assert.ok(towerMesh.attributes[key].array.every(Number.isFinite))
+const mat=new MeshBasicMaterial({side:DoubleSide})
+const roofs=library.parts.filter(p=>p.rise).map(p=>new Mesh(roofGeometry(p,library.datum+p.wall,true),mat))
+assert.ok(roofs.reduce((n,m)=>n+m.geometry.attributes.position.count/3,0)<10000)
+const gate=new Mesh(new BoxGeometry(18,7,2),new MeshBasicMaterial())
+gate.position.set(84,4,122);gate.rotation.y=1.35
+const targets=[...roofs,new Mesh(towerMesh,mat),gate]
+const root=sceneIndex(targets)
+const cast=new Raycaster()
+let hits=0
+function compare(origin,target){
+ const a=new Vector3(...origin),b=new Vector3(...target)
+ cast.set(a,b.sub(a).normalize())
+ const old=cast.intersectObjects(targets,false)[0],hit=closest(root,cast.ray)
+ assert.equal(hit?.object===old?.object,true,'Nearest building matches Three.js')
+ if(!old)return
+ hits++
+ close(hit.distance,old.distance)
+ assert.equal(closest(root,cast.ray,old.distance-.002),null)
+ assert.ok(closest(root,cast.ray,old.distance+.002))
+}
+for(let i=0;i<35;i++){
+ compare([5+i,65,90+i*2],[5+i,0,90+i*2])
+ compare([111,2+i,122],[0,27,118+i*.4])
+ compare([109,-5+i*1.6,-99],[152,2+i,-105])
+ compare([152,12,-105],[92,2+i,-105])
+}
+assert.ok(hits>90)
+assert.equal(surface(gate),surface(gate))
+console.log('Boya silhouette, library geometry and 140 sightline checks passed')

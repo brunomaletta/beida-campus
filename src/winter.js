@@ -1,3 +1,4 @@
+import {localInstances} from './instances.js'
 import * as T from 'three'
 
 // A single reusable, tapered branch mesh in tree-local units. The same trunk
@@ -69,9 +70,9 @@ export function winterTrees(scene){
  function done(){
    close=new T.InstancedMesh(bareCrown(),material,matrices.length)
    close.frustumCulled=false;close.count=0
-   far=new T.InstancedMesh(bareCrown(true),material,matrices.length)
-   matrices.forEach((m,i)=>far.setMatrixAt(i,m))
-   scene.add(far,close)
+   far=localInstances(scene,bareCrown(true),material,matrices,
+     m=>[m.elements[12],m.elements[14]],(mesh,i,m)=>mesh.setMatrixAt(i,m))
+   scene.add(close)
  }
  function visible(value){far.visible=close.visible=value}
  function update({x,y,z}){

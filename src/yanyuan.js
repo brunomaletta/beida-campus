@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-// Hand-built interpretations of the two landmarks on their OSM footprints.
+// The West Gate follows its mapped orientation and three openings.
 export function westGate(scene,gate,part,y){
  const red=0xa42620,deep=0x741f19,tile=0x505861,green=0x195c54,gold=0xe2b96b
  const stone=0xd4d0c6
@@ -55,49 +55,4 @@ export function westGate(scene,gate,part,y){
  }
  part(0,9,0,15.22,.59,.59,tile)
  for(const s of [-1,1])part(s*7.42,9.3,0,.65,.98,.59,tile)
-}
-
-export function boyaTower(b,scene,box,targets){
- const [x,z]=b.center,y=b.top-b.height
- const scale=b.height/31
- const mat=new T.MeshLambertMaterial({vertexColors:true})
- const xyz=[],colors=[]
- // Each tapered octagon has eight faces. The stacked ledges share one draw call.
- function ring(bottom,top,r1,r2,color){
-   const tint=new T.Color(color)
-   const vertex=(u,h,r)=>{
-    const a=(u+.5)*Math.PI/4-.042
-    xyz.push(x+Math.sin(a)*r,y+h*scale,z+Math.cos(a)*r)
-    colors.push(tint.r,tint.g,tint.b)
-   }
-   for(let i=0;i<8;i++){
-    vertex(i,bottom,r1);vertex(i+1,bottom,r1);vertex(i+1,top,r2)
-    vertex(i,bottom,r1);vertex(i+1,top,r2);vertex(i,top,r2)
-   }
- }
- ring(-.5,.58,6.9,6.9,0xb7b2a4);ring(.58,1,6.9,5.48,0x938777)
- ring(1,7.62,5.48,5.1,0xb8a996)
- for(let i=0;i<13;i++){
-   const v=7.5+1.58*i,r=5.12-.225*i
-   ring(v,v+.33,r+.04,r+.91,0x958372)
-   ring(v+.33,v+.55,r+.91,r+1,0x544e47)
-   ring(v+.55,v+.86,r+1,r-.19,0x79796f)
-   ring(v+.86,v+1.59,r-.19,r-.225,0xb9ae9f)
-   for(let j=0;j<8;j++){
-    const a=j*Math.PI/4-.042,offset=(r-.18)*.924
-    box(x+offset*Math.sin(a),y+(v+1.21)*scale,z+offset*Math.cos(a),.37,.6,.075,0x36332c,-a)
-    if(i===0){
-     const X=x+4.94*Math.sin(a),Z=z+4.94*Math.cos(a)
-     box(X,y+3.5*scale,Z,1.53,4.9*scale,.35,0x806c5c,-a)
-     box(X,y+3.2*scale,Z,1.17,4.3*scale,.42,0x423832,-a)
-     box(X,y+6.25*scale,Z,2.1,.22,.64,0xc0b198,-a)
-    }
-   }
- }
- ring(28,29.5,2.22,.34,0x686259);ring(29.5,31,.38,0,0x887343)
- const geo=new T.BufferGeometry()
- geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
- geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals()
- const mesh=new T.Mesh(geo,mat);mesh.castShadow=mesh.receiveShadow=true
- mesh.userData.place=b;targets.push(mesh);scene.add(mesh)
 }

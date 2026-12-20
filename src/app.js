@@ -1,3 +1,4 @@
+import {closest} from './sight.js'
 import * as T from 'three'
 import {clamp,geography,inside,distance,along} from './geography.js'
 import {beijing,clockText,sunAt,seasonAngle} from './clock.js'
@@ -223,7 +224,7 @@ function locator(){
 }
 function labels(){
  const W=innerWidth,H=innerHeight,isMap=state.mode==='map',small=W<761
- const p=new T.Vector3(),used=[],candidate=[]
+ const p=new T.Vector3(),screen=new T.Vector3(),used=[],candidate=[]
  const max=small?5:9
  for(const pin of pins){
    const {place:b,el}=pin
@@ -231,27 +232,28 @@ function labels(){
    if(b===picked)pr=-2
    const range=Math.hypot(state.x-x,state.z-z)
    if(b.gate&&b!==picked&&!b.west)pr=isMap?-.7:range<160?-.5:7.5
-   if(state.mode==='orbit'&&picked?.rings&&b!==picked){el.hidden=true;continue}
-   if(state.mode==='explore'&&((b.gate&&range<42)||(b.yanyuanLibrary&&range<155))){el.hidden=true;continue}
+   if(state.mode==='orbit'&&picked?.rings&&(b!==picked||b.boya)){el.hidden=true;continue}
+   if(state.mode==='explore'&&((b.gate&&range<42)||(b.yanyuanLibrary&&range<155)||(b.boya&&range<72))){el.hidden=true;continue}
    const detail=isMap?scale()>1.5:state.mode==='orbit'?state.dist<280:true
    if((!$('showLabels').checked&&b!==picked)||(pr===-1&&(!detail||!b.zh||range>260))){el.hidden=true;continue}
    if(!isMap){
-    p.set(x,b.top+(state.mode==='explore'&&!state.flying?11:1.6),z)
-   if(state.mode==='explore'&&range>(!state.flying?150:state.alt*2+250)){el.hidden=true;continue}
-   if(state.mode==='explore'&&state.alt<45){
-     const dist=p.distanceTo(camera.position)
-     if(dist>400){el.hidden=true;continue}
-     ray.set(camera.position,p.clone().sub(camera.position).normalize())
-     const q=ray.intersectObjects(buildings.targets,false)[0]
-     if(q&&q.distance<dist&&q.object.userData.place!==b){el.hidden=true;continue}
-   }
-   p.project(camera)
-    if(p.z>1||p.z<0){el.hidden=true;continue}
-    x=(1+p.x)*W/2;z=(1-p.y)*H/2-19
+    const explore=state.mode==='explore'
+    if(explore&&range>(state.flying?state.alt*2+250:150)){el.hidden=true;continue}
+    p.set(x,b.top+(explore&&!state.flying?11:1.6),z)
+    screen.copy(p).project(camera)
+    if(screen.z>1||screen.z<0||Math.abs(screen.x)>1||Math.abs(screen.y)>1){el.hidden=true;continue}
+    x=(1+screen.x)*W/2;z=(1-screen.y)*H/2-19
    }else{x=(x-state.x)*scale()+W/2;z=(z-state.z)*scale()+H/2-17}
    const w=($('language').value==='中文'&&b.zh?b.zh.length*13:b.name.length*7)+38
    if(x<w*.5+4||x>W-w*.5-4||z<(small?145:120)||z>H-(small?132:143)||
     (x>W-95-w*.5&&z>H-340)||(x<205+w*.5&&z>H-196&& !isMap)){el.hidden=true;continue}
+   if(state.mode==='explore'&&state.alt<45){
+     const dist=p.distanceTo(camera.position)
+     if(dist>400){el.hidden=true;continue}
+     ray.set(camera.position,p.sub(camera.position).normalize())
+     const q=closest(buildings.index,ray.ray,dist)
+     if(q&&q.object.userData.place!==b){el.hidden=true;continue}
+   }
    candidate.push({el,x,z,w,b,priority:(pr===-1?45:pr)+range*.003})
  }
  candidate.sort((a,b)=>a.priority-b.priority)
@@ -318,13 +320,13 @@ function pick(b){
  if(state.mode==='map')animateTo({x,z,zoom:Math.max(state.zoom,2)})
  else if(state.mode==='explore')walkTo(b)
  else{
-   const dist=b.yanyuanLibrary?Math.max(100,145/camera.aspect):b.boya?75:b.gate?b.radius*2.25:lim(b.radius*2.65+48,85,360)
-   animateTo({x,z,dist,pitch:b.yanyuanLibrary?.15:b.gate?.215:b.boya?.28:.57,alt:(b.height||0)*.42,yaw:b.boya?1.17:b.yaw||0})
+   const dist=b.yanyuanLibrary?Math.max(100,145/camera.aspect):b.boya?Math.max(68,27/camera.aspect):b.gate?b.radius*2.25:lim(b.radius*2.65+48,85,360)
+   animateTo({x,z,dist,pitch:b.yanyuanLibrary?.15:b.gate?.215:b.boya?.12:.57,alt:(b.height||0)*.42,yaw:b.yaw||0})
  }
  if(!picked)return
  $('poi').innerHTML='<button class="close" aria-label="Close place">'+ico('close')+'</button><small>'+data.name+'</small><h2>'+b.name+'</h2><span>'+b.zh+'</span>'+
  (b.gate?'<p>'+(b.node?'Mapped entrance':'Approximate location')+' · Modeled exterior</p>':'')+
- (b.rings?'<p>'+(b.xinyanLibrary?'7 floors, 9 in part':b.floors+(b.floors===1?' floor':' floors')+(b.levelSource?'':' (est.)'))+' · '+(b.measured?b.height+' m':'~'+Math.round(b.height)+' m')+'</p><p>'+b.source+(b.yanyuanLibrary?' · East & West buildings':b.boya?'':b.parts.length?' · '+b.parts.length+' mapped sections':' · Modeled exterior')+'</p>':'')+
+ (b.rings?'<p>'+(b.boya?'13 tiers':b.xinyanLibrary?'7 floors, 9 in part':b.floors+(b.floors===1?' floor':' floors')+(b.levelSource?'':' (est.)'))+' · '+(b.measured?b.height+' m':'~'+Math.round(b.height)+' m')+'</p><p>'+b.source+(b.yanyuanLibrary?' · East & West buildings':b.boya?'':b.parts.length?' · '+b.parts.length+' mapped sections':' · Modeled exterior')+'</p>':'')+
  '<div class="tags"><button data-view="front">Front</button><button data-view="side">Side</button><button data-view="back">Back</button><button data-view="roof">Top</button></div>'+
  '<button class="primary">'+ico('walk')+'Walk here</button>'
  $('poi').hidden=false
@@ -335,7 +337,7 @@ function pick(b){
   if(state.mode!=='orbit')state={...resetCamera(),x,z,dist:220}
   const front=b.yanyuanLibrary&&view==='front'
   const [cx,cz]=front?b.focus:b.center
-  animateTo({x:cx,z:cz,pitch:view==='roof'?1.567:.17,yaw:(b.yaw||0)+(view==='side'?pi/2:view==='back'?pi:0),dist:front?Math.max(100,145/camera.aspect):b.gate?b.radius*2.05:b.radius*2.5+47,alt:(b.height||0)*.5})
+  animateTo({x:cx,z:cz,pitch:view==='roof'?1.567:.17,yaw:(b.yaw||0)+(view==='side'?pi/2:view==='back'?pi:0),dist:front?Math.max(100,145/camera.aspect):b.boya&&view!=='roof'?Math.max(68,27/camera.aspect):b.gate?b.radius*2.05:b.radius*2.5+47,alt:(b.height||0)*.5})
   modesUI()
  })
  modesUI()
@@ -354,6 +356,10 @@ function results(){
  closePops('results')
  const word=search.value.trim().toLowerCase().replace(/^gates$/,'gate')
  const set=word?data.places.filter(p=>(p.name+' '+p.zh+' '+(p.alias||'')).toLowerCase().includes(word)):[...data.entrances,...data.landmarks.filter(b=>!b.gate)]
+ if(word){
+   const rank=p=>p.name.toLowerCase()===word||p.zh===word?0:p.yanyuanLibrary?1:2
+   set.sort((a,b)=>rank(a)-rank(b))
+ }
  $('results').hidden=false
  $('results').innerHTML='<h2>'+(word?'Search results':'Campus gates')+'</h2>'
  if(set.length===0)$('results').innerHTML+='<p>No matching places on this campus.</p>'
@@ -468,7 +474,7 @@ function hit(x,y){
    return data.entrances.find(g=>distance(g.center,[X,Z])<Math.max(9,9/scale()))||data.buildings.find(b=>b.rings.some(r=>inside(X,Z,r)))
  }
  ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},camera)
- return ray.intersectObjects(buildings.targets,false)[0]?.object.userData.place
+ return closest(buildings.index,ray.ray)?.object.userData.place
 }
 function bindPointers(el){
  el.oncontextmenu=e=>e.preventDefault()
@@ -497,7 +503,7 @@ function bindPointers(el){
  el.onpointerup=e=>{
   const p=pointer.get(e.pointerId);pointer.delete(e.pointerId)
   if(p&&p.move<5&&!p.pan&&e.detail<2){
-   const b=hit(e.clientX,e.clientY)
+   const b=state.mode==='explore'?null:hit(e.clientX,e.clientY)
    if(state.mode==='explore'&&e.pointerType==='mouse'&&e.button===0){
     try{world.requestPointerLock()?.catch(()=>note('Drag to look around'))}catch{note('Drag to look around')}
    }else if(b&&(state.mode==='orbit'||state.mode==='map'))pick(b)
@@ -705,6 +711,7 @@ try{
  const requestedBuilding=data.buildings.find(b=>String(b.id)===params.get('building'))
  if(entrance)walkTo(entrance)
  else if(params.get('place')==='library')walkTo(data.buildings.find(b=>b.name==='Library'))
+ else if(data.isMain&&params.get('place')==='boya')walkTo(data.buildings.find(b=>b.boya))
  else if(requestedBuilding&&!params.has('view'))pick(requestedBuilding)
  requestAnimationFrame(loop)
 }catch(err){

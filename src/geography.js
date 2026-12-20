@@ -80,7 +80,8 @@ export function geography(campus){
    const tower=buildings.find(b=>b.id===240825562)
    tower.alias='Boya Pagoda 博雅塔'
    tower.boya=true
-   tower.walk=[95.76,-97.64,-.20]
+   tower.walk=[109,-99.3,-.335]
+   tower.yaw=1.45
    const library=buildings.find(b=>b.id===3249649)
    library.walk=[...plazaPoint(0,71),-.228]
    library.alias='Peking University Library 北大图书馆 图书馆东楼'

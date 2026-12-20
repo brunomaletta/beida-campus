@@ -1,7 +1,9 @@
+import {localInstances} from './instances.js'
+import {surface,closest,sceneIndex} from './sight.js'
 import {eastLibrary,inPlaza} from './library.js'
-import {roofGeometry} from './roofs.js'
+import {roofGeometry,tileCourses} from './roofs.js'
 import {winterTrees,snowCoating} from './winter.js'
-import {boyaTower} from './yanyuan.js'
+import {boyaGeometry} from './boya.js'
 import {gatesModel} from './gates.js'
 import * as T from 'three'
 import {seeded,clamp,distance,inside,along,nearLine} from './geography.js'
@@ -94,16 +96,16 @@ function batch(scene,geo,mat,shadows=true){
  const add=(x,y,z,w,h,l,color,angle=0,tilt=0)=>{
   rows.push([x,y,z,w,h,l,color,angle,tilt])
  }
- const done=()=>{
-   if(!rows.length)return
-   const mesh=new T.InstancedMesh(geo,mat,rows.length),tmp=new T.Object3D()
-   rows.forEach(([x,y,z,w,h,l,color,a,b],i)=>{
-    tmp.position.set(x,y,z);tmp.scale.set(w,h,l);tmp.rotation.set(0,-a,b,'YXZ')
-    tmp.updateMatrix();mesh.setMatrixAt(i,tmp.matrix);mesh.setColorAt(i,new T.Color(color))
-   })
-   mesh.castShadow=shadows;mesh.receiveShadow=true;scene.add(mesh)
+ const done=paletteKeys=>{
+   const tmp=new T.Object3D(),color=new T.Color()
+   const group=localInstances(scene,geo,mat,rows,r=>[r[0],r[2]],(mesh,i,row,index)=>{
+     const [x,y,z,w,h,l,tint,a,b]=row
+     tmp.position.set(x,y,z);tmp.scale.set(w,h,l);tmp.rotation.set(0,-a,b,'YXZ')
+     tmp.updateMatrix();mesh.setMatrixAt(i,tmp.matrix);mesh.setColorAt(i,color.set(tint))
+     if(paletteKeys)(mesh.userData.palette??=[]).push(paletteKeys[index])
+   },shadows)
    rows.length=0
-   return mesh
+   return group
  }
  return {add,done}
 }
@@ -148,23 +150,23 @@ export function model(d,scene){
    })
  }
  const tileMat=snowCoating(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),winter)
+ const courses=d.isMain?snowCoating(new T.MeshLambertMaterial({map:tileCourses(),vertexColors:true,side:T.DoubleSide}),winter):null
  const roofMat=new Map()
  function addSurface(geo,mat,b){
    const mesh=new T.Mesh(geo,mat)
    mesh.userData.place=b;targets.push(mesh);mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh)
    return mesh
  }
- // Trace only the roof directly under a walker. Keep a simplified copy of
- // the library's curved slope for collisions so we skip individual tile ribs.
- const down=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0))
+ const down=new T.Ray(new T.Vector3(),new T.Vector3(0,-1,0))
  function roofSurface(mesh,volume,b){
+   const root=surface(mesh)
    let x0,z0,last
    return (x,z)=>{
      if(x===x0&&z===z0)return last
      x0=x;z0=z
-     down.ray.origin.set(x,b.top+2,z)
-     const hit=down.intersectObject(mesh,false)[0]
-     last=hit?hit.point.y-b.datum:volume.wall
+     down.origin.set(x,b.top+2,z)
+     const hit=closest(root,down)
+     last=hit?down.origin.y-hit.distance-b.datum:volume.wall
      return last
    }
  }
@@ -184,7 +186,7 @@ export function model(d,scene){
    const roof=color?new T.Color(color).getHex():traditional?0x545b60:d.isOld?0x874431:0xaaa9a1
    if(rise>0){
      let cap=roofGeometry(volume,h,isLib),mesh
-     if(cap)mesh=addSurface(cap,tileMat,b)
+     if(cap)mesh=addSurface(cap,isLib&&volume.roof!=='dome'?courses:tileMat,b)
      else{
        const plan=new T.Shape(p.map(q=>new T.Vector2(...q)))
        plan.holes=(volume.courts||[]).map(r=>new T.Path(r.map(q=>new T.Vector2(...q))))
@@ -193,7 +195,6 @@ export function model(d,scene){
        if(!roofMat.has(roof))roofMat.set(roof,snowCoating(new T.MeshLambertMaterial({color:roof,side:T.DoubleSide}),winter))
        mesh=addSurface(cap,roofMat.get(roof),b)
      }
-     if(isLib&&volume.roof!=='dome')mesh=new T.Mesh(roofGeometry(volume,h,true,true),tileMat)
      volume.surface=roofSurface(mesh,volume,b)
    }
    if(wallHeight<=.01)return
@@ -246,7 +247,7 @@ export function model(d,scene){
    }
  }
  for(const b of d.buildings){
-   if(b.boya){boyaTower(b,scene,box,targets);continue}
+   if(b.boya){addSurface(boyaGeometry(b),courses,b);continue}
    for(const part of b.solids)structure(b,part)
    for(const door of b.doors){
      if(b.yanyuanLibrary&&inPlaza(door.x,door.z))continue
@@ -325,7 +326,8 @@ export function model(d,scene){
  const keys=[]
  function tree(x,z,h,far=false){
    if(nearGate(x,z)||d.isMain&&inPlaza(x,z))return
-   if(d.isMain&&x>94&&x<151&&Math.abs(z+97.64+(x-95.76)*.125)<4)return
+   if(d.isMain&&(Math.hypot(x-152.22,z+104.72)<9.5||
+     x>94&&x<151&&Math.abs(z+97.64+(x-95.76)*.125)<4))return
    const y=d.ground(x,z),w=h*(.255+rand()*.142),pine=rand()<.18,k=Math.floor(rand()*10)
    trunks.add(x,y+h*.29,z,h*.026,h*.59,h*.026,0x664d37)
    if(pine){
@@ -357,7 +359,7 @@ export function model(d,scene){
    const x=(rand()-.5)*d.size,z=(rand()-.5)*d.size
    if(!inside(x,z,d.edge)&&!roads.some(r=>x>r.x1&&x<r.x2&&z>r.z1&&z<r.z2&&along(x,z,r.path,r.w)))tree(x,z,7+rand()*11,true)
  }
- const canopy=crowns.done(),caps=tips.done()
+ const canopy=crowns.done(keys),caps=tips.done()
  bare.done()
  blocks.done();light.done();trunks.done();pines.done()
  let current
@@ -375,10 +377,12 @@ export function model(d,scene){
    if(frozen)return
    const colors={spring,summer,autumn}[key]
    const col=new T.Color()
-   keys.forEach((k,i)=>canopy.setColorAt(i,col.set(colors[k])))
-   canopy.instanceColor.needsUpdate=true
+   for(const mesh of canopy.children){
+     mesh.userData.palette.forEach((k,i)=>mesh.setColorAt(i,col.set(colors[k])))
+     mesh.instanceColor.needsUpdate=true
+   }
  }
- return {targets,season,materials,lamps,updateTrees:bare.update,ground:ground.plane}
+ return {index:sceneIndex(targets),targets,season,materials,lamps,updateTrees:bare.update,ground:ground.plane}
 }
 
 function doorFrame(box,b,d,door){

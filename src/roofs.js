@@ -3,7 +3,7 @@ import {roofFrame} from './architecture.js'
 
 // Section coordinates follow the longest footprint edge. Separate roof profiles
 // preserve full-height gable ends, hips, pavilion points, and flared eaves.
-export function roofGeometry(p,y,detail=false,simple=false){
+export function roofGeometry(p,y,detail=false){
  const f=roofFrame(p.poly)
  if(p.roof==='arena')return gymRoof(f,y,p.rise)
  const {x,z,w,d,a,area}=f,c=Math.cos(a),s=Math.sin(a)
@@ -23,21 +23,22 @@ export function roofGeometry(p,y,detail=false,simple=false){
  const rx=w/2+over,rz=d/2+over
  const ridge=pavilion?.015:gable?rx:Math.max(.05,rx-rz*(swept?.82:1))
  const lift=swept?Math.min(detail?2.4:1.1,p.rise*.22):0
- const colRoof=new T.Color(detail?0x4a5058:p.roofColor&&p.roofColor!=='grey'?p.roofColor:0x555c61)
+ const colRoof=new T.Color(detail?0x757a80:p.roofColor&&p.roofColor!=='grey'?p.roofColor:0x555c61)
  const colRidge=new T.Color(detail?0x77756e:0x777672)
  const colTrim=new T.Color(detail?0xd5b580:0x6e6152)
- const points=[],colors=[]
+ const points=[],colors=[],uv=[]
  function xyz(u,h,v){
   return [x+u*c-v*s,y+h,z+v*c+u*s]
  }
  function tri(A,B,C,color){
   points.push(...A,...B,...C)
+  if(detail)uv.push(0,0,0,0,0,0)
   for(let i=0;i<3;i++)colors.push(color.r,color.g,color.b)
  }
  function quad(A,B,C,D,color){
   tri(A,B,C,color);tri(A,C,D,color)
  }
- const runs=detail?20:6
+ const runs=detail?14:6
  // The ridge ends steepen above the lower hips on traditional roofs.
  function point(side,q,t,offset=0){
    const shrink=swept&&!pavilion?Math.min(1,t*1.75):t
@@ -47,7 +48,8 @@ export function roofGeometry(p,y,detail=false,simple=false){
    return side%2===0?xyz(u*q,h,side===0?v:-v):xyz(side===1?u:-u,h,v*q)
  }
  for(let side=0;side<4;side++){
-   const count=detail&&!simple?Math.round((side%2?rz:rx)*2/.39):12
+   const count=detail?16:12
+   const ribs=Math.round((side%2?rz:rx)*2/.39)
    for(let i=0;i<count;i++){
      const q=i/count*2-1,next=(i+1)/count*2-1
      const fascia=detail?.39:.19
@@ -56,10 +58,13 @@ export function roofGeometry(p,y,detail=false,simple=false){
        const t=j/runs,v=(j+1)/runs
        const finish=gable&&side%2?colTrim:colRoof
        quad(point(side,q,t),point(side,next,t),point(side,next,v),point(side,q,v),finish)
-       if(detail&&!simple){
-        const b=q+(next-q)*.20,k=q+(next-q)*.4
-        quad(point(side,q,t),point(side,b,t,.075),point(side,b,v,.075),point(side,q,v),colRidge)
-        quad(point(side,b,t,.075),point(side,k,t),point(side,k,v),point(side,b,v,.075),colRoof)
+       if(detail){
+         // The ribs follow the roof curves. Mip filtering keeps them
+         // stable as the camera pulls back, without a mesh per tile.
+         const l=i*ribs/count,r=(i+1)*ribs/count
+         const k=uv.length-12
+         uv[k]=uv[k+6]=uv[k+10]=l
+         uv[k+2]=uv[k+4]=uv[k+8]=r
        }
      }
      if(swept){
@@ -91,6 +96,7 @@ export function roofGeometry(p,y,detail=false,simple=false){
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ if(detail)geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  geo.computeVertexNormals()
  return geo
 }
@@ -140,4 +146,21 @@ function gymRoof(f,y,rise){
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  geo.computeVertexNormals()
  return geo
+}
+
+// One repeat represents the lit crest, shadow and pan of a tile course.
+export function tileCourses(){
+ const data=new Uint8Array(64*4)
+ for(let i=0;i<64;i++){
+   const t=(i+.5)/64
+   const value=107+148*Math.exp(-((Math.min(t,1-t)/.088)**2))-40*Math.exp(-(((t-.14)/.09)**2))
+   data.set([value,value,value,255],i*4)
+ }
+ const map=new T.DataTexture(data,64,1)
+ map.wrapS=T.RepeatWrapping
+ map.magFilter=T.LinearFilter
+ map.minFilter=T.LinearMipmapLinearFilter
+ map.generateMipmaps=true
+ map.needsUpdate=true
+ return map
 }
