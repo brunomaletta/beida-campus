@@ -58,14 +58,19 @@ export function geography(isOld){
  const landmarks=(isOld?['b5','track','b6','courts','b9','b0','pool','b11','b19','b22','b20','garden']:['b28','lake','b34','b27','b53','b48','bridge','b21','b52','b51','b0','field','courts','b49','lawn','b32','b8','b18','b42']).map(id=>places.find(p=>p.key===id))
  const waters=d.surfaces.filter(s=>['water','swimming_pool'].includes(s.kind))
  const bridges=d.roads.filter(r=>r.bridge)
- function blocked(x,z,y=0){
-   if(!inside(x,z,d.edge))return true
-   if(y<=.5&&waters.some(s=>inside(x,z,s.poly[0])&&!s.poly.slice(1).some(p=>inside(x,z,p)))&&!bridges.some(r=>along(x,z,r.path,r.width/2)))return true
+ function support(x,z){
+   if(!inside(x,z,d.edge))return Infinity
+   if(waters.some(s=>inside(x,z,s.poly[0])&&!s.poly.slice(1).some(p=>inside(x,z,p)))&&!bridges.some(r=>along(x,z,r.path,r.width/2)))return Infinity
+   let floor=0
    for(const b of buildings){
-    if(y>b.top-ground(x,z)+2||Math.abs(b.center[0]-x)>b.radius+1||Math.abs(b.center[1]-z)>b.radius+1)continue
-    if(b.rings.some(r=>inside(x,z,r)||along(x,z,r,.9,true)))return true
+    if(Math.abs(b.center[0]-x)>b.radius+1||Math.abs(b.center[1]-z)>b.radius+1)continue
+    if(b.rings.some(r=>inside(x,z,r)||along(x,z,r,.56,true)))floor=Math.max(floor,b.top-ground(x,z)+.5)
    }
-   return false
+   return floor
+ }
+ function blocked(x,z,y=0){
+   const h=support(x,z)
+   return !Number.isFinite(h)?y<.25||Math.max(Math.abs(x),Math.abs(z))>(isOld?661:857):h>y
  }
  function clear(x,z,y=0){
    if(!blocked(x,z,y))return [x,z]
@@ -77,7 +82,7 @@ export function geography(isOld){
    }
    return isOld?[0,0]:[105,-5]
  }
- return {...d,buildings,isOld,ground,nature,places,landmarks,blocked,clear,waters,bridges,
+ return {...d,buildings,isOld,ground,nature,places,landmarks,support,blocked,clear,waters,bridges,
    name:isOld?'Changping No. 200':'New Yanyuan',zh:isOld?'昌平校区 · 200号':'新燕园校区',
    home:isOld?[6,20,.28,.76,525]:[55,-25,-.39,.72,600],
    start:isOld?[142,53,1.73]:[106,-61,0],

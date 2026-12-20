@@ -1,0 +1,74 @@
+import { build } from 'esbuild'
+import assert from 'node:assert/strict'
+
+const module = await build({entryPoints:['src/geography.js'],bundle:true,write:false,format:'esm'})
+const { geography } = await import('data:text/javascript;base64,'+Buffer.from(module.outputFiles[0].contents).toString('base64'))
+for (const old of [false,true]) {
+ const d=geography(old)
+ assert.equal(d.buildings.length,old?25:54)
+ assert.equal(d.buildings.filter(b=>b.levels).length,old?0:15)
+ assert.equal(d.blocked(...d.start.slice(0,2)),false)
+ assert.equal(d.blocked(9999,9999),true)
+ for(const place of d.places) {
+   assert.ok(Number.isFinite(place.top),place.name)
+   const [x,z]=d.clear(...place.center)
+   assert.equal(d.blocked(x,z),false,place.name)
+ }
+ for(const b of d.buildings) {
+   for(const poly of b.rings){
+     const [a,z]=poly[0]
+     assert.ok(d.blocked(a,z),b.name)
+     assert.equal(d.blocked(a,z,100),false,b.name)
+   }
+ }
+ if(!old){
+   assert.ok(d.blocked(4,209),'Jing Lake is water')
+   assert.ok(!d.blocked(4,209,30),'Can fly above Jing Lake')
+   assert.ok(!d.blocked(-238,-204),'Zhixing Bridge can be crossed')
+   assert.ok(!d.blocked(-43,192),'Island is land')
+   assert.ok(d.blocked(107,-151),'Library blocks walking')
+ }else assert.ok(d.blocked(67,-200),'Swimming pool is water')
+ console.log('Campus geometry and collision tests passed for '+d.name)
+}
+
+import { motion, eye, keyName } from './src/movement.js'
+import { PerspectiveCamera, Vector3 } from 'three'
+const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} == ${b}`)
+const tick=(p,s,d,t)=>{for(let i=0;i<t;i++)p.update(s,d,1/100,32)}
+assert.equal(keyName({code:'KeyD',key:'Process'}),'d')
+assert.equal(keyName({code:'KeyD',key:'D'}),'d')
+for(const old of [false,true]){
+ const d=geography(old)
+ const initial=()=>({mode:'explore',x:d.start[0],z:d.start[1],yaw:d.start[2],alt:eye,flying:false})
+ for(const flying of [false,true])for(const yaw of [0,Math.PI/2,-Math.PI/4,Math.PI,4.2,d.start[2]]){
+   const player=motion(),s={...initial(),flying,yaw,alt:flying?60:eye},start={...s}
+   const cam=new PerspectiveCamera()
+   cam.rotation.set(-.33,-yaw,0,'YXZ')
+   const screenRight=new Vector3(1,0,0).applyQuaternion(cam.quaternion)
+   player.down(s,'d',0);tick(player,s,d,10);player.up('d')
+   const delta=new Vector3(s.x-start.x,0,s.z-start.z)
+   assert.ok(delta.length()>.4)
+   close(delta.normalize().dot(screenRight),1)
+   player.down(s,'a',100);tick(player,s,d,10);player.up('a')
+   close(s.x,start.x);close(s.z,start.z)
+ }
+ const p=motion(),s=initial()
+ p.down(s,' ',1);p.up(' ');tick(p,s,d,14)
+ assert.ok(!s.flying&&s.alt>eye+.4)
+ p.down(s,' ',159);tick(p,s,d,24);p.up(' ')
+ assert.ok(s.flying&&s.alt>eye+5)
+ const hovering=s.alt;tick(p,s,d,50);close(hovering,s.alt)
+ p.down(s,'shift',980);tick(p,s,d,80)
+ assert.ok(!s.flying&&s.sneak);close(s.alt,eye)
+ p.up('shift');tick(p,s,d,2);assert.ok(!s.sneak)
+ p.down(s,' ',2000);p.up(' ');p.down(s,' ',2180);p.up(' ')
+ assert.ok(s.flying)
+ p.down(s,' ',3000);p.up(' ');p.down(s,' ',3170);p.up(' ')
+ tick(p,s,d,130);assert.ok(!s.flying);close(s.alt,eye)
+ const library=d.buildings.find(b=>b.name==='Library')
+ const [x,z]=library.poly[0]
+ const roof={...initial(),x,z,flying:true,alt:45}
+ p.down(roof,'shift',3500);tick(p,roof,d,180)
+ assert.ok(!roof.flying);close(roof.alt,eye+d.support(x,z))
+ console.log(d.name+' passed camera-relative D/A in 12 views and jump, flight, descent, landing, sneak and rooftop checks')
+}

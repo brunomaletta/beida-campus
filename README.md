@@ -2,28 +2,36 @@
 
 Explore Peking University’s two Changping campuses in a browser. Choose [New Yanyuan](https://brunomaletta.github.io/beida-campus/?campus=new) or [Changping No. 200](https://brunomaletta.github.io/beida-campus/?campus=200).
 
-The campus selector is at the upper left. Press **2** to fly or **3** to walk. Drag to look around, or double-click in Fly or Walk to capture the mouse. Press Escape to release it. Select a building in Orbit or Map for detail views and **Walk here**. Search accepts Chinese and English.
+Choose a campus at the upper left, then press **2** or select **Explore**. Start on foot and double-tap **Space** to fly. Walk and flight use the same controls. Click the scene to look around with the mouse. Escape releases the cursor. You can also drag without capturing the mouse.
 
 | Action | Desktop |
 | --- | --- |
-| Switch between Orbit, Fly and Walk | 1, 2, 3 |
-| Move horizontally | W A S D or arrow keys |
-| Gain / lose altitude in Fly | E / Q or Space / C |
-| Move faster | Hold Shift |
-| Orbit / look around | Drag the left mouse button |
+| Orbit / Explore | 1 / 2 |
+| Move forward, strafe left, move back, strafe right | W, A, S, D or arrows |
+| Jump | Space |
+| Toggle flight | Double-tap Space or press F |
+| Fly up / fly down | Space / Shift |
+| Land | Descend to the ground or a roof, or turn off flight |
+| Sprint | Double-tap W, hold Ctrl, or hold R |
+| Sneak on the ground | Hold Shift |
+| Orbit / look around | Left-drag |
 | Pan in Orbit | Right-drag or Shift + left-drag |
 | Zoom or move forward / backward | Wheel or + / − |
 | Map / previous view | M |
 | Campus overview / face north | H / N |
 | Search / help | / and ? |
 
-On touchscreens, drag with one finger, pan with two fingers, and pinch to zoom. Fly and Walk have a virtual joystick. In Fly, the arrow buttons control height. Open the clock to change the sun, season or weather. View settings include label language, shadows, speed, the mini map, full screen and a link to the current view.
+Some browsers reserve Ctrl shortcuts, including Ctrl+W. Double-tap W or hold R to sprint in those browsers.
+
+On touchscreens, drag with one finger, pan with two fingers, and pinch to zoom. In Explore, use the joystick to move, drag to look, and double-tap the up arrow to fly. Hold the up or down arrow to change altitude. The flight button also switches between walking and flying.
+
+Select a building in Orbit or Map for detail views and **Walk here**. Search accepts Chinese and English. Open the clock to change the sun, season or weather. View settings include label language, graphics quality, shadows, speed, the mini map, full screen and a shareable link. If motion feels slow, try **Light** graphics.
 
 ## Run locally
 
 Open `index.html` in a browser with WebGL 2. The viewer, campus data, font and rendering engine are bundled into that file. No API key, network connection, server or install is required to explore. Link sharing points to the hosted version when running from a local file.
 
-To edit the source, use Node.js 20 or later and run `npm ci`, then `npm run build`. The build replaces `index.html`. Commit the regenerated file with any changes. The pages site can serve the repository root directly.
+To edit the source, use Node.js 20 or later and run `npm ci`, then `npm test` and `npm run build`. The build replaces `index.html`. Commit the regenerated file with any changes. GitHub Pages serves the root of the `gh-pages` branch. Publish the same build with `git push origin main:gh-pages` after updating `main`.
 
 ## What the model represents
 

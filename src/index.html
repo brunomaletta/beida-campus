@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#922f31">
 <title>Changping · Peking University in 3D</title>
-<meta name="description" content="Explore Peking University’s two Changping campuses. Orbit above New Yanyuan and No. 200, fly with WASD, or walk at eye level.">
+<meta name="description" content="Explore Peking University’s two Changping campuses. Orbit above New Yanyuan and No. 200, walk at eye level or take flight with WASD.">
 <style>/*CSS*/</style>
 </head>
 <body>
@@ -47,6 +47,7 @@
   <label>Mini map <input type="checkbox" id="showMini" checked></label>
   <label>Shadows <input type="checkbox" id="shadows" checked></label>
   <label>Names <select id="language"><option>English</option><option>中文</option></select></label>
+  <label>Graphics <select id="quality"><option>High</option><option>Balanced</option><option>Light</option></select></label>
   <label>Fly speed <select id="speed"><option value="10">Slow</option><option value="32" selected>Normal</option><option value="75">Fast</option></select></label>
   <button id="share"><i data-ico="link"></i>Copy link to view</button>
   <button id="full"><i data-ico="expand"></i>Full screen</button>
@@ -66,15 +67,19 @@
  <div id="guide"></div>
  <div id="modes" class="panel">
   <button data-mode="orbit" title="Orbit (1)" class="selected"><i data-ico="orbit"></i>Orbit</button>
-  <button data-mode="fly" title="Fly (2)"><i data-ico="fly"></i>Fly</button>
-  <button data-mode="walk" title="Walk (3)"><i data-ico="walk"></i>Walk</button>
+  <button data-mode="explore" title="Walk and fly (2)"><i data-ico="walk"></i>Explore</button>
   <span></span>
   <button data-mode="map" title="Map (M)"><i data-ico="map"></i>Map</button>
  </div>
 </div>
 <button class="panel" id="tour"><i data-ico="play"></i><span>Auto tour</span></button>
 <div id="pad" hidden><div></div></div>
-<div id="altitude" hidden><button aria-label="Fly up" data-vertical="e">↑</button><button aria-label="Fly down" data-vertical="q">↓</button></div>
+<div id="altitude" hidden>
+ <button id="toggleFly" aria-label="Toggle flight"><i data-ico="fly"></i></button>
+ <button aria-label="Jump or fly up" data-vertical=" ">↑</button>
+ <button aria-label="Sneak or fly down" data-vertical="shift">↓</button>
+</div>
+<div id="crosshair" hidden></div>
 <footer><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a> · <button id="source">Credits</button></footer>
 <dialog id="dialog" class="panel"><button class="close" aria-label="Close" id="close"><i data-ico="close"></i></button><article></article></dialog>
 <div id="load"><div></div><b>Opening Changping…</b></div>

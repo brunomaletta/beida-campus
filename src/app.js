@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {clamp,geography,inside,distance,along} from './geography.js'
+import {motion,keyName,eye} from './movement.js'
 import {model} from './model.js'
 import {sky} from './sky.js'
 import {baseMap} from './ground.js'
@@ -14,8 +15,9 @@ camera.rotation.order='YXZ'
 const pi=Math.PI,lim=clamp
 let state={mode:'orbit',x:0,z:0,yaw:0,pitch:0,dist:0,alt:0,zoom:0}
 let beforeMap,dirty=true,lastTime=0,noticeTimeout,transition=null,tour=0,leg=-1
-const keys=new Set(),stick=[0,0],pointer=new Map()
-let centerY=0
+const player=motion(),{keys,stick}=player,pointer=new Map()
+let centerY=0,physicsTime=0
+const pressDistance=new Map()
 const params=new URLSearchParams(location.search)
 function note(s,ms=2400){
  clearTimeout(noticeTimeout);$('notice').textContent=s;$('notice').hidden=false
@@ -40,7 +42,7 @@ function resize(){
  dirty=true
 }
 function initCampus(old){
- dispose();selectedLine=null
+ release();dispose();selectedLine=null
  data=geography(old);scene=new T.Scene()
  atlas=baseMap(data);env=sky(scene,data);buildings=model(data,scene)
  clearPick();stopTour();closePops();search.value=''
@@ -83,28 +85,36 @@ function cameraUpdate(){
    if(camera.position.y<minY)camera.position.y=minY
    camera.lookAt(x,centerY,z)
  }else{
-   camera.position.set(x,data.ground(x,z)+(mode==='walk'?1.68:alt),z)
+   camera.position.set(x,data.ground(x,z)+alt-(state.sneak?.38:0),z)
    camera.rotation.set(-pitch,-yaw,0,'YXZ')
  }
  camera.updateMatrixWorld()
 }
 function modesUI(){
- const m=state.mode, map=m==='map',first=m==='fly'||m==='walk'
+ const m=state.mode, map=m==='map',first=m==='explore'
  for(const b of all('[data-mode]')){
   const on=b.dataset.mode===m;b.classList.toggle('selected',on);b.setAttribute('aria-pressed',on)
  }
  document.body.classList.toggle('first',first)
  world.hidden=map;plan.hidden=!map
  $('mini').hidden=map||!$('showMini').checked
- $('pad').hidden=!first;$('altitude').hidden=m!=='fly'
+ $('pad').hidden=!first;$('altitude').hidden=!first
+ $('toggleFly').classList.toggle('air',!!state.flying)
+ $('toggleFly').innerHTML=ico(state.flying?'walk':'fly')
+ $('crosshair').hidden=!(first&&document.pointerLockElement===world)
+ document.querySelector('[data-mode="explore"] i').innerHTML=icon(first&&state.flying?'fly':'walk')
+ if(!first&&document.pointerLockElement===world)document.exitPointerLock()
  $('clock').hidden=map;$('compass').hidden=map
  const k=t=>'<kbd>'+t+'</kbd>',dot='<b>·</b>'
- const hint=touch()?(first?'Joystick to move'+dot+'Drag to look':'Drag to '+(map?'pan':'orbit')+dot+'Pinch to zoom'):
+ const directionKeys=['w','a','s','d'].map(k=>'<kbd data-key="'+k+'">'+k.toUpperCase()+'</kbd>').join('')
+ const status=state.flying?'Flying':'Walking'
+ const hint=touch()?(first?status+dot+'Double-tap ↑ to '+(state.flying?'land':'fly'):'Drag to '+(map?'pan':'orbit')+dot+'Pinch to zoom'):
  m==='orbit'?ico('mouse')+'Drag to orbit'+dot+'Right-drag to pan'+dot+'Scroll to zoom':
  map?'Drag to pan'+dot+'Scroll to zoom'+dot+k('M')+' Return':
- k('WASD')+' Move'+dot+'Drag to look'+dot+(m==='fly'?k('Q / E')+' Down / up'+dot:'')+k('Shift')+' Fast'
+ '<strong>'+status+'</strong>'+dot+'<span>'+directionKeys+'</span>'+dot+k('Space')+' ×2 '+(state.flying?'Drop':'Fly')+dot+(state.flying?'Space ↑  Shift ↓':document.pointerLockElement?'Esc for cursor':'Click to look')
  $('guide').innerHTML=tour?'Tour in progress'+dot+'Select a view or press Esc to stop':hint
  $('tour').innerHTML=ico(tour?'stop':'play')+'<span>'+(tour?'End tour':'Auto tour')+'</span>'
+ highlightKeys()
  $('tour').title=tour?'End tour':'Auto tour'
  dirty=true
 }
@@ -126,14 +136,14 @@ function stopTour(){
 }
 function interrupt(){stopTour();transition=null;dirty=true}
 function overview(){
- interrupt();clearPick();closePops()
+ interrupt();clearPick();closePops();release()
  const next=resetCamera()
  if(state.mode==='orbit')animateTo(next)
  else state=next
  modesUI()
 }
 function changeMode(m){
- interrupt();closePops()
+ interrupt();closePops();release()
  if(m==='map'&&state.mode==='map'){state=beforeMap||resetCamera();modesUI();return}
  if(m===state.mode)return
  if(m==='map'){
@@ -142,17 +152,16 @@ function changeMode(m){
  }else if(m==='orbit'){
    if(state.mode==='map')state={...resetCamera(),x:state.x,z:state.z,dist:lim(data.size/(state.zoom*2),65,1000)}
    else{
-    const d=state.mode==='walk'?95:lim(state.alt*1.7,75,740)
+    const d=!state.flying?95:lim(state.alt*1.7,75,740)
     state={...state,x:state.x+Math.sin(state.yaw)*d*.36,z:state.z-Math.cos(state.yaw)*d*.36,mode:m,dist:d,pitch:.54,alt:0}
    }
  }else{
    const was=state.mode
    const useStart=was==='orbit'&&state.dist>400&&!picked&&distance([state.x,state.z],data.home)<20
-   const [x,z]=useStart?data.start:data.clear(state.x,state.z,m==='walk'?0:34)
+   const [x,z]=useStart?data.start:data.clear(state.x,state.z)
    const yaw=useStart?data.start[2]:state.yaw
-   const alt=m==='walk'?1.68:was==='walk'?8:was==='map'?75:lim(state.dist*.36,40,450)
-   state={...state,x,z,yaw,mode:m,alt,pitch:m==='walk'?-.035:was==='walk'?.05:.43}
-   if(picked&&m==='walk')walkTo(picked)
+   state={...state,x,z,yaw,mode:'explore',alt:eye,vy:0,sneak:false,lastFloor:0,flying:false,pitch:-.035}
+   if(picked)walkTo(picked)
  }
  modesUI()
 }
@@ -197,8 +206,8 @@ function labels(){
    const detail=isMap?scale()>1.5:state.mode==='orbit'?state.dist<280:true
    if((!$('showLabels').checked&&b!==picked)||(pr===-1&&(!detail||!b.zh||range>260))){el.hidden=true;continue}
    if(!isMap){
-    p.set(x,b.top+(state.mode==='walk'?5:1.6),z)
-   if(state.mode==='walk'||(state.mode==='fly'&&state.alt<45)){
+    p.set(x,b.top+(state.mode==='explore'&&!state.flying?11:1.6),z)
+   if(state.mode==='explore'&&state.alt<45){
      const dist=p.distanceTo(camera.position)
      if(dist>400){el.hidden=true;continue}
      ray.set(camera.position,p.clone().sub(camera.position).normalize())
@@ -206,7 +215,7 @@ function labels(){
      if(q&&q.distance<dist&&q.object.userData.place!==b){el.hidden=true;continue}
    }
    p.project(camera)
-    if(p.z>1||p.z<0||((state.mode==='walk'||state.mode==='fly')&&range>(state.mode==='walk'?150:state.alt*2+250))){el.hidden=true;continue}
+    if(p.z>1||p.z<0||(state.mode==='explore'&&range>(!state.flying?150:state.alt*2+250))){el.hidden=true;continue}
     x=(1+p.x)*W/2;z=(1-p.y)*H/2-19
    }else{x=(x-state.x)*scale()+W/2;z=(z-state.z)*scale()+H/2-17}
    const w=($('language').value==='中文'&&b.zh?b.zh.length*13:b.name.length*7)+38
@@ -247,7 +256,7 @@ function walkTo(place){
  const best=candidates.sort((a,b)=>a.score-b.score)[0]
  const [x,z]=place.key==='lake'?[83,183]:place.key==='b28'&&!data.isOld?[107,-90]:best?[best.x,best.z]:data.clear(a,b)
  const [px,pz]=data.clear(x,z)
- state={...state,mode:'walk',x:px,z:pz,yaw:Math.atan2(a-px,pz-b),alt:1.68,pitch:place.rings?-.12:0}
+ state={...state,mode:'explore',flying:false,vy:0,lastFloor:0,sneak:false,x:px,z:pz,yaw:Math.atan2(a-px,pz-b),alt:1.68,pitch:place.rings?-.12:0}
  clearPick();modesUI()
 }
 function pick(b){
@@ -266,16 +275,15 @@ function pick(b){
  }
  const [x,z]=b.center
  if(state.mode==='map')animateTo({x,z,zoom:Math.max(state.zoom,2)})
- else if(state.mode==='walk')walkTo(b)
+ else if(state.mode==='explore')walkTo(b)
  else{
    const dist=lim(b.radius*2.65+48,85,360)
-   if(state.mode==='fly')state={...state,mode:'orbit',pitch:.5,dist:195,alt:0}
    animateTo({x,z,dist,pitch:.57,alt:(b.height||0)*.42,yaw:0})
  }
  if(!picked)return
  $('poi').innerHTML='<button class="close" aria-label="Close place">'+ico('close')+'</button><small>'+data.name+'</small><h2>'+b.name+'</h2><span>'+b.zh+'</span>'+
  (b.rings?'<p>'+b.floors+' floors'+(b.levels?'':' (estimated)')+' · '+(b.height===45?'45 m mapped':'~'+Math.round(b.height)+' m high')+'</p>':'')+
- '<div class="tags"><button data-view="front">Front</button><button data-view="side">Side</button><button data-view="roof">Top</button></div>'+
+ '<div class="tags"><button data-view="front">Front</button><button data-view="side">Side</button><button data-view="back">Back</button><button data-view="roof">Top</button></div>'+
  '<button class="primary">'+ico('walk')+'Walk here</button>'
  $('poi').hidden=false
  $('poi').querySelector('.close').onclick=clearPick
@@ -283,12 +291,13 @@ function pick(b){
  all('[data-view]').forEach(el=>el.onclick=()=>{
   const view=el.dataset.view
   if(state.mode!=='orbit')state={...resetCamera(),x,z,dist:220}
-  animateTo({x,z,pitch:view==='roof'?1.567:.17,yaw:view==='side'?pi/2:0,dist:b.radius*2.5+47,alt:(b.height||0)*.5})
+  animateTo({x,z,pitch:view==='roof'?1.567:.17,yaw:view==='side'?pi/2:view==='back'?pi:0,dist:b.radius*2.5+47,alt:(b.height||0)*.5})
   modesUI()
  })
  modesUI()
 }
 function closePops(except){
+ if(document.activeElement?.matches('#menus input,#menus select'))document.activeElement.blur()
  all('#menus .pop').forEach(p=>{if(p.id!==except)p.hidden=true})
  if(except!=='results'&&document.activeElement===search)search.blur()
 }
@@ -319,8 +328,9 @@ function credits(){
  closePops();if(!dialog.open)dialog.showModal()
 }
 function help(){
- const rows=[['Orbit / Fly / Walk','1 / 2 / 3'],['Move','W A S D or arrows'],['Look around','Drag or double-click to lock mouse'],['Pan in Orbit','Right drag or Shift + drag'],['Zoom or move forward','Scroll or + / −'],['Fly down / up','Q / E or C / Space'],['Move faster','Hold Shift'],['Map / return','M'],['Campus overview','H'],['Face north','N'],['Find a place','/'],['Exit mouse lock or close','Esc']]
- dialog.querySelector('article').innerHTML='<h2>Explore the campus</h2>'+rows.map(([k,v])=>'<div class="row"><span>'+k+'</span><b>'+v+'</b></div>').join('')+'<p>Tap a place to see its views or start walking nearby. On touchscreens, drag to look, pinch to zoom, and use the joystick in Fly and Walk. While walking, you can cross bridges and paths. Buildings and water block your way.</p><button>Data & credits</button>'
+ const rows=[['Orbit / Explore','1 / 2'],['Move','W A S D or arrows'],['Look around','Click scene, then move mouse'],['Jump / toggle flight','Space / double-tap Space'],['Fly up or down','Space / Shift'],['Sprint','Double-tap W or hold Ctrl or R'],['Sneak','Hold Shift on the ground'],['Pan in Orbit','Right drag or Shift + drag'],['Zoom or move forward','Scroll or + / −'],['Map / return','M'],['Campus overview','H'],['Face north','N'],['Find a place','/'],['Release cursor or close','Esc']]
+ dialog.querySelector('article').innerHTML='<h2>Explore the campus</h2>'+rows.map(([k,v])=>'<div class="row"><span>'+k+'</span><b>'+v+'</b></div>').join('')+'<p>In Explore, double-tap Space or press F to toggle flight. Hold Shift to land. In browsers that reserve Ctrl shortcuts, double-tap W to sprint.</p><p>On touchscreens, use the joystick and drag to look. Tap ↑ to jump, double-tap it to toggle flight and hold ↑ or ↓ to change altitude. Select a place in Orbit or Map to walk there.</p><button>Data & credits</button>'
+ release()
  dialog.querySelector('article button').onclick=credits;closePops();dialog.showModal()
 }
 function limitCenter(){
@@ -334,21 +344,11 @@ function pan(dx,dy){
  state.z-=k*(Math.sin(yaw)*dx+Math.cos(yaw)*dy)
  limitCenter();dirty=true
 }
-function step(horizontal,forward,up=0){
- const {mode,yaw,pitch}=state
- if(mode==='map'||mode==='orbit'){
-  const k=mode==='map'?scale():innerHeight/state.dist
-  pan(-horizontal*k,forward*k);return
- }
- const fly=mode==='fly'
- const dx=Math.cos(yaw)*horizontal+Math.sin(yaw)*forward,dz=Math.sin(yaw)*horizontal-Math.cos(yaw)*forward
- const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.75))
- for(let i=0;i<n;i++){
-   const alt=fly?lim(state.alt+up/n,1.7,880):0
-   if(fly&&!data.blocked(state.x,state.z,alt-1.64))state.alt=alt
-   const y=fly?state.alt-1.64:0
-   if(!data.blocked(state.x+dx/n,state.z,y))state.x+=dx/n
-   if(!data.blocked(state.x,state.z+dz/n,y))state.z+=dz/n
+function step(horizontal,forward){
+ if(state.mode==='explore')player.move(state,data,horizontal,forward)
+ else{
+  const k=state.mode==='map'?scale():innerHeight/state.dist
+  pan(-horizontal*k,forward*k)
  }
  dirty=true
 }
@@ -358,8 +358,7 @@ function zoom(power,x=innerWidth/2,y=innerHeight/2){
   const s=scale();state.zoom=lim(state.zoom*Math.exp(power),.65,14)
   const k=1/s-1/scale();state.x+=(x-innerWidth/2)*k;state.z+=(y-innerHeight/2)*k;limitCenter()
  }else if(state.mode==='orbit')state.dist=lim(state.dist*Math.exp(-power),12,2050)
- else if(state.mode==='fly')step(0,power*46*Math.cos(state.pitch),-power*46*Math.sin(state.pitch))
- else step(0,power*9)
+ else step(0,power*(state.flying?46:9))
  dirty=true
 }
 function look(dx,dy){
@@ -368,14 +367,54 @@ function look(dx,dy){
  state.pitch=lim(state.pitch+dy*(orbit?.005:.004),orbit?.038:-1.46,1.566)
  dirty=true
 }
+function highlightKeys(){
+ for(const b of all('#guide [data-key]'))b.classList.toggle('held',keys.has(b.dataset.key))
+}
+function release(){
+ physicsTime=performance.now()
+ player.release();pressDistance.clear()
+ $('pad').firstElementChild.style.transform=''
+ highlightKeys()
+}
+function press(k,t){
+ physicsTick()
+ if(['a','s','w','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k))pressDistance.set(k,0)
+ const toggled=player.down(state,k,t)
+ if(toggled)modesUI()
+ highlightKeys();dirty=true
+}
+// Account for input between animation frames, including a press and release
+// that both arrive before the next frame on a slow GPU.
+function physicsTick(){
+ const now=performance.now()
+ const dt=lim((now-physicsTime)/1000,0,.115)
+ physicsTime=now
+ for(const [k,d] of pressDistance)pressDistance.set(k,d+dt)
+ if(dt>0)keysMove(dt)
+}
+function keyUp(k){
+ if(keys.has(k)){
+   physicsTick()
+   const held=pressDistance.get(k)
+   if(held!==undefined&&held<.035)keysMove(.035-held)
+   pressDistance.delete(k)
+ }
+ player.up(k);highlightKeys()
+}
 function keysMove(dt){
- const key=(...a)=>a.some(k=>keys.has(k))?1:0
- const h=key('d','arrowright')-key('a','arrowleft')+stick[0],f=key('w','arrowup')-key('s','arrowdown')-stick[1],up=key('e',' ')-key('q','c')
- if(!h&&!f&&!up)return
- const speed=state.mode==='walk'?3.15:state.mode==='fly'?Number($('speed').value):state.mode==='map'?320/scale():state.dist*.6
- const v=dt*speed*(keys.has('shift')?2.75:1)
- const k=v/Math.max(1,Math.hypot(h,f))
- step(h*k,f*k,up*v)
+ if(state.mode==='explore'){
+   for(let left=dt;left>0;left-=1/90){
+    const result=player.update(state,data,Math.min(left,1/90),Number($('speed').value))
+    if(result.changed)dirty=true
+    if(result.toggled)modesUI()
+   }
+ }else{
+   const [h,f]=player.axes()
+   if(!h&&!f)return
+   const speed=state.mode==='map'?320/scale():state.dist*.6
+   const k=dt*speed*(keys.has('shift')?2.75:1)/Math.max(1,Math.hypot(h,f))
+   step(h*k,f*k)
+ }
 }
 function hit(x,y){
  if(state.mode==='map'){
@@ -413,7 +452,9 @@ function bindPointers(el){
   const p=pointer.get(e.pointerId);pointer.delete(e.pointerId)
   if(p&&p.move<5&&!p.pan&&e.detail<2){
    const b=hit(e.clientX,e.clientY)
-   if(b&&(state.mode==='orbit'||state.mode==='map'))pick(b)
+   if(state.mode==='explore'&&e.pointerType==='mouse'&&e.button===0){
+    try{world.requestPointerLock()?.catch(()=>note('Drag to look around'))}catch{note('Drag to look around')}
+   }else if(b&&(state.mode==='orbit'||state.mode==='map'))pick(b)
    else clearPick()
   }
  }
@@ -422,43 +463,52 @@ function bindPointers(el){
 }
 function controls(){
  bindPointers(world);bindPointers(plan)
- world.ondblclick=()=>{
-  if(state.mode==='walk'||state.mode==='fly'){
-   clearPick();try{world.requestPointerLock()?.catch(()=>note('Drag to look around'))}catch{note('Drag to look around')}
-  }else zoom(.46)
- }
- document.addEventListener('mousemove',e=>{if(document.pointerLockElement===world)look(e.movementX,e.movementY)})
- document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===world)note('Mouse captured · Esc to release')})
- function release(){
-   keys.clear();stick[0]=stick[1]=0;$('pad').firstElementChild.style.transform=''
- }
+ world.ondblclick=()=>{if(state.mode==='orbit')zoom(.46)}
+ document.addEventListener('mousemove',e=>{
+   if(document.pointerLockElement===world&&state.mode==='explore')look(e.movementX*.60,e.movementY*.60)
+ })
+ document.addEventListener('pointerlockchange',()=>{
+   if(document.pointerLockElement===world)note('Move the mouse to look · Esc for cursor')
+   else release()
+   modesUI()
+ })
  window.onblur=release
  window.addEventListener('keydown',e=>{
-   const k=e.key.toLowerCase()
-   if(dialog.open||e.ctrlKey||e.metaKey||e.altKey)return
+   const k=keyName(e)
+   if(dialog.open||e.metaKey||e.altKey)return
    if(k==='escape'){closePops();clearPick();interrupt();release();return}
    if(e.target===search){
     if(k==='enter')$('results').querySelector('button')?.click()
     if(k==='arrowdown'){$('results').querySelector('button')?.focus();e.preventDefault()}
     return
    }
-   if(e.target.matches('select,input')&&!e.target.closest('[hidden]'))return
-   if(k==='/'){e.preventDefault();search.focus();search.select();return}
-   if(k==='?'){help();return}
+   const explore=state.mode==='explore'
+   if(e.ctrlKey&&(!explore||!['w','a','s','d',' ','shift','control'].includes(k)))return
+   if(e.target.matches('select,input')&&!e.target.closest('[hidden]')&&!(explore&&/^[wasd]$/.test(k)))return
+   if(k==='/'||k==='?'){
+    if(document.pointerLockElement)document.exitPointerLock()
+    e.preventDefault()
+    if(k==='?')help()
+    else{search.focus();search.select()}
+    return
+   }
    if(['1','2','3','m','h','n'].includes(k)){
     if(e.repeat)return
-    if(document.pointerLockElement)document.exitPointerLock()
     if(k==='h')overview()
     else if(k==='n')$('compass').click()
-    else changeMode(({'1':'orbit','2':'fly','3':'walk',m:'map'})[k])
+    else changeMode(({'1':'orbit','2':'explore','3':'explore',m:'map'})[k])
     return
    }
    if(['+','=','-','_'].includes(k))zoom(k==='-'||k==='_'?-.16:.16)
-   if(['w','a','s','d','e','q','c',' ','arrowleft','arrowright','arrowup','arrowdown','shift'].includes(k)){
-    e.preventDefault();interrupt();keys.add(k)
+   if(['w','a','s','d','arrowleft','arrowright','arrowup','arrowdown','shift'].includes(k)||
+       (explore&&['control','r',' ','f'].includes(k))){
+    if(k!=='shift'&&k!=='control')e.preventDefault()
+    if(e.repeat)return
+    if(explore&&k!=='control'&&k!=='shift')closePops()
+    interrupt();press(k,e.timeStamp)
    }
  })
- window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
+ window.addEventListener('keyup',e=>keyUp(keyName(e)))
  const pad=$('pad')
  function drag(e){
    if(!pad.hasPointerCapture(e.pointerId))return
@@ -469,9 +519,10 @@ function controls(){
  pad.onpointerdown=e=>{interrupt();pad.setPointerCapture(e.pointerId);drag(e)}
  pad.onpointermove=drag;pad.onlostpointercapture=()=>{stick[0]=stick[1]=0;pad.firstElementChild.style.transform=''}
  all('[data-vertical]').forEach(b=>{
-   b.onpointerdown=e=>{interrupt();b.setPointerCapture(e.pointerId);keys.add(b.dataset.vertical)}
-   b.onlostpointercapture=()=>keys.delete(b.dataset.vertical)
+   b.onpointerdown=e=>{interrupt();b.setPointerCapture(e.pointerId);press(b.dataset.vertical,e.timeStamp)}
+   b.onlostpointercapture=()=>player.up(b.dataset.vertical)
  })
+ $('toggleFly').onclick=()=>{press('f',performance.now());player.up('f')}
  document.addEventListener('pointerdown',e=>{
    if(!e.target.closest('header,#menus'))closePops()
  })
@@ -488,6 +539,12 @@ function controls(){
  })
  $('showLabels').onchange=()=>dirty=true;$('showMini').onchange=modesUI
  $('shadows').onchange=lighting;$('language').onchange=renderNames
+ $('quality').onchange=()=>{
+   const k=$('quality').value
+   renderer.setPixelRatio(k==='Light'?.7:k==='Balanced'?1:Math.min(devicePixelRatio,1.7))
+   $('shadows').checked=k!=='Light'
+   resize();lighting()
+ }
  $('hour').oninput=$('season').onchange=$('weather').onchange=lighting
  all('[data-time]').forEach(b=>b.onclick=()=>{$('hour').value=b.dataset.time;lighting()})
  $('full').onclick=async()=>{
@@ -517,6 +574,7 @@ function replaceURL(full=false){
  const u=new URL(location.href);u.search='';u.searchParams.set('campus',data.isOld?'200':'new')
  if(full){
    u.searchParams.set('view',state.mode)
+   if(state.mode==='explore'&&state.flying)u.searchParams.set('flying','1')
    for(const k of ['x','z','yaw','pitch','dist','alt','zoom'])u.searchParams.set(k,+state[k].toFixed(4))
    for(const k of ['season','weather','hour'])u.searchParams.set(k,$(k).value)
  }
@@ -529,7 +587,7 @@ function replaceURL(full=false){
 }
 function restore(){
  const mode=params.get('view')
- if(!['orbit','fly','walk','map'].includes(mode))return
+ if(!['orbit','explore','fly','walk','map'].includes(mode))return
  const s=state
  for(const [key,min,max] of [['x',-780,780],['z',-780,780],['yaw',-1e5,1e5],['pitch',mode==='orbit'?.04:-1.46,1.57],['dist',12,2050],['alt',0,880],['zoom',.65,14]]){
   const v=Number(params.get(key))
@@ -537,11 +595,16 @@ function restore(){
  }
  for(const key of ['weather','season'])if(Array.from($(key).options).some(o=>o.value===params.get(key)))$(key).value=params.get(key)
  if(params.has('hour'))$('hour').value=params.get('hour')
- if(mode==='walk'||mode==='fly'){
-   if(mode==='walk')s.alt=1.68;else s.alt=Math.max(1.7,s.alt)
-   ;[s.x,s.z]=data.clear(s.x,s.z,s.alt-1.64)
- }
- s.mode=mode;modesUI();lighting()
+ if(mode==='walk'||mode==='fly'||mode==='explore'){
+   s.flying=mode==='fly'||params.get('flying')==='1'
+   s.vy=0;s.sneak=false
+   const floor=data.support(s.x,s.z)
+   if(s.flying)s.alt=Math.max(s.alt,eye+.5,Number.isFinite(floor)?eye+floor+.3:0)
+   else if(Number.isFinite(floor))s.alt=eye+floor
+   else{[s.x,s.z]=data.clear(s.x,s.z);s.alt=eye}
+   s.mode='explore'
+ }else s.mode=mode
+ modesUI();lighting()
 }
 function nextStop(){
  leg=(leg+1)%7
@@ -555,7 +618,7 @@ function loop(t){
    if(t-tour>6400)nextStop()
    if(!transition){state.yaw+=dt*.095;dirty=true}
  }
- advance(t);keysMove(dt)
+ advance(t);physicsTick()
  if(dirty||$('weather').value==='Rain'){
    if(state.mode==='map')displayPlan()
    else{
