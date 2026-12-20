@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#922f31">
-<title>Changping · Peking University in 3D</title>
-<meta name="description" content="Explore Peking University’s two Changping campuses. Orbit above New Yanyuan and No. 200, walk at eye level or take flight with WASD.">
+<title>Peking University in 3D · Yanyuan and Changping</title>
+<meta name="description" content="Explore Peking University in Beijing. Orbit above Yanyuan, Xinyanyuan and Changping No. 200, walk at eye level or take flight with WASD.">
 <style>/*CSS*/</style>
 </head>
 <body>
@@ -18,7 +18,7 @@
 <header>
  <button class="panel" id="campus" title="Switch campus" aria-label="Switch campus">
  <svg id="logo" width="41" height="41" viewBox="0 0 48 48" fill="none"><rect width="48" height="48" rx="13" fill="#a02f30"/><g stroke="#fff7e5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20Q17 20 20 12H28Q31 20 40 20L36 23H12ZM14 23V35M34 23V35M21 23V35M27 23V35M10 35H38M17 16H31M12 27H21M27 27H36M18 11H30"/><path d="M8 18V20M40 18V20M24 9V12"/></g></svg>
- <span><small>PEKING UNIVERSITY</small><strong id="name">New Yanyuan</strong></span><i data-ico="chevron"></i></button>
+ <span><small>PEKING UNIVERSITY</small><strong id="name">Yanyuan</strong></span><i data-ico="chevron"></i></button>
  <div class="panel" id="finder"><i data-ico="search"></i><input id="search" autocomplete="off" placeholder="Search campus" aria-label="Search campus" spellcheck="false"><kbd>/</kbd></div>
  <div id="tools">
   <button class="panel" id="clock" title="Time, season and weather"><i data-ico="sun"></i><span>--:--</span></button>
@@ -29,8 +29,9 @@
 <div id="menus">
  <section class="panel pop" hidden id="sites">
   <h2>Switch campus</h2>
-  <button data-campus="new"><span>New Yanyuan<small>新燕园校区 · Machikou</small></span><i data-ico="check"></i></button>
-  <button data-campus="old"><span>Changping No. 200<small>昌平校区 · Shisanling</small></span><i data-ico="check"></i></button>
+  <button data-campus="yanyuan"><span>Yanyuan<small>燕园校区 · Haidian · Main campus</small></span><i data-ico="check"></i></button>
+  <button data-campus="new"><span>Xinyanyuan<small>新燕园校区 · Changping · Machikou</small></span><i data-ico="check"></i></button>
+  <button data-campus="200"><span>Changping No. 200<small>昌平校区 · Shisanling</small></span><i data-ico="check"></i></button>
  </section>
  <section class="panel pop" hidden id="results"></section>
  <section class="panel pop" hidden id="light">
@@ -40,7 +41,7 @@
   <input id="hour" type="range" min="0" max="23.983333333333" step="any" value="12" aria-label="Time of day">
   <div class="tags"><button id="dawn" data-time="7">Dawn</button><button data-time="12">Noon</button><button id="dusk" data-time="17.5">Dusk</button><button data-time="21">Night</button></div>
   <label>Season <select id="season"><option>Autumn</option><option>Winter</option><option>Spring</option><option>Summer</option></select></label>
-  <label>Weather <select id="weather"><option>Clear</option><option>Mist</option><option>Rain</option></select></label>
+  <label>Weather <select id="weather"><option>Clear</option><option>Mist</option><option>Rain</option><option>Snow</option></select></label>
  </section>
  <section class="panel pop" hidden id="options">
   <h2>View settings</h2>
@@ -83,7 +84,7 @@
 <div id="crosshair" hidden></div>
 <footer><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a> · <button id="source">Credits</button></footer>
 <dialog id="dialog" class="panel"><button class="close" aria-label="Close" id="close"><i data-ico="close"></i></button><article></article></dialog>
-<div id="load"><div></div><b>Opening Changping…</b></div>
+<div id="load"><div></div><b>Opening campus…</b></div>
 <script>/*JS*/</script>
 <!--LICENSES-->
 </body></html>

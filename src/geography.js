@@ -1,4 +1,6 @@
 import {gates} from './entrances.js'
+import yanyuan from './yan.json'
+import mainNature from './yan-nature.json'
 import modern from './new.json'
 import historic from './old.json'
 import newer from './new-nature.json'
@@ -25,8 +27,9 @@ export function along(x,z,path,rad,closed=false){
 }
 const newFloors=[6,6,6,6,6,6,6,6,6,6,6,6,6,3,2,4,2,6,6,6,6,3,6,6,6,6,6,2,5,4,4,4,3,5,5,4,4,2,3,3,4,4,4,4,5,4,4,3,5,2,5,5,4,3]
 const oldFloors=[4,4,4,4,2,4,4,2,3,2,2,4,2,2,1,1,1,2,5,4,2,2,3,1,1]
-export function geography(isOld){
- const d=isOld?historic:modern,nature=isOld?older:newer
+export function geography(campus){
+ const isMain=campus==='yanyuan',isOld=campus==='200',isNew=campus==='new'
+ const d=isMain?yanyuan:isOld?historic:modern,nature=isMain?mainNature:isOld?older:newer
  const h=nature.h
  function ground(x,z){
    const i=clamp(x/30+40,0,79.999),j=clamp(z/30+40,0,79.999)
@@ -34,18 +37,35 @@ export function geography(isOld){
    return ((h[k]*(1-u)+h[k+1]*u)*(1-v)+(h[k+81]*(1-u)+h[k+82]*u)*v)*.1
  }
  const buildings=d.buildings.map((b,i)=>{
-   const floors=b.levels||(isOld?oldFloors:newFloors)[i]
-   const dorm=b.name.startsWith('Residence')||b.kind==='dormitory'||(!isOld&&i>=1&&i<=12)
-   const high=!isOld&&[27,49,53].includes(i)
+   const estimate=b.height?Math.max(1,Math.round(b.height/3.8)):b.roof||b.center[1]<-40?1:b.kind==='apartments'?6:3
+   const floors=b.levels||(isMain?estimate:(isOld?oldFloors:newFloors)[i])
+   const dorm=b.name.startsWith('Residence')||b.kind==='dormitory'||(isNew&&i>=1&&i<=12)
+   const high=isNew&&[27,49,53].includes(i)
    const height=b.height||floors*(high?5.6:dorm?3.18:isOld?3.65:4.05)+.9
    const rings=[b.poly,...b.annex], pts=rings.flat()
    const radius=Math.max(...pts.map(p=>distance(p,b.center)))
    const top=Math.max(...pts.map(p=>ground(...p)))+height
-   return {...b,key:'b'+i,number:i,name:b.name||'Building '+(i+1),floors,height,rings,top,radius,dorm,icon:dorm?'bed':b.name==='Library'?'book':b.name.includes('Dining')?'food':'building'}
+   return {...b,key:'b'+i,number:i,name:b.name||'Building '+(i+1),floors,height,measured:!!b.height,rings,top,radius,dorm,icon:dorm?'bed':b.name==='Library'?'book':b.name.includes('Dining')?'food':'building'}
  })
  const sports=(key,name,zh,x,z,icon,radius)=>({key,name,zh,center:[x,z],top:ground(x,z)+1,icon,radius})
- const entrances=gates(isOld,ground)
- const places=[...buildings,...entrances,...(isOld?[
+ const entrances=gates(campus,ground)
+ if(isMain){
+   const tower=buildings.find(b=>b.id===240825562)
+   tower.alias='Boya Pagoda 博雅塔'
+   tower.boya=true
+   tower.walk=[95.76,-97.64,-.20]
+   const library=buildings.find(b=>b.id===3249649)
+   library.walk=[86,123,-.15]
+   library.yaw=-1.61
+ }
+ const places=[...buildings,...entrances,...(isMain?[
+  {...sports('weiming','Weiming Lake','未名湖',33,-197,'water',136),walk:[35.32,-114.99,-.045]},
+  sports('jingyuan','Jingyuan Lawn','静园草坪',-164,145,'leaf',68),
+  sports('alumni','Alumni Bridge','校友桥',-425.6,-178.1,'bridge',13),
+  sports('track','May Fourth Field','五四体育场',266,597,'ball',97),
+  sports('langrun','Langrun Garden','朗润园',-47,-545,'leaf',93),
+  sports('yannan','Yannan Garden','燕南园',-107,343,'leaf',68)
+ ]:isOld?[
   sports('track','Athletics Field','田径场',-81,79,'ball',80),
   sports('courts','Basketball Courts','篮球场',51,-71,'ball',54),
   sports('pool','Swimming Pool','游泳池',67,-200,'water',27),
@@ -57,20 +77,22 @@ export function geography(isOld){
   sports('field','Athletics Field','运动场',512,422,'ball',62),
   sports('courts','Sports Courts','运动场地',467,228,'ball',70)
  ])]
- const landmarks=(isOld?['b5','track','b6','courts','b9','b0','pool','b11','b19','b22','b20','garden']:['b28','lake','b34','b27','b53','b48','bridge','b21','b52','b51','b0','field','courts','b49','lawn','b32','b8','b18','b42']).map(id=>places.find(p=>p.key===id))
- landmarks.push(...entrances)
+ const landmarks=(isMain?['weiming','b22','b208','west-gate','jingyuan','b28','b3','b234','b57','alumni','b24','b0','b9','b60','b85','b75','b233','track','langrun','yannan','b20','b21','b223','b80','b86','b26','b5','b224']:isOld?['b5','track','b6','courts','b9','b0','pool','b11','b19','b22','b20','garden']:['b28','lake','b34','b27','b53','b48','bridge','b21','b52','b51','b0','field','courts','b49','lawn','b32','b8','b18','b42']).map(id=>places.find(p=>p.key===id))
+ landmarks.push(...entrances.filter(g=>!landmarks.includes(g)))
  const waters=d.surfaces.filter(s=>['water','swimming_pool'].includes(s.kind))
  const bridges=d.roads.filter(r=>r.bridge)
+ let frozen=false
  function support(x,z){
    if(!inside(x,z,d.edge)&&!entrances.some(g=>g.corridor(x,z)))return Infinity
    for(const g of entrances){
     const h=g.support(x,z)
     if(h)return h
    }
-   if(waters.some(s=>inside(x,z,s.poly[0])&&!s.poly.slice(1).some(p=>inside(x,z,p)))&&!bridges.some(r=>along(x,z,r.path,r.width/2)))return Infinity
+   if(waters.some(s=>(!frozen||s.kind!=='water')&&inside(x,z,s.poly[0])&&!s.poly.slice(1).some(p=>inside(x,z,p)))&&!bridges.some(r=>along(x,z,r.path,r.width/2)))return Infinity
    let floor=0
    for(const b of buildings){
     if(Math.abs(b.center[0]-x)>b.radius+1||Math.abs(b.center[1]-z)>b.radius+1)continue
+    if(b.courts?.some(r=>inside(x,z,r)&&!along(x,z,r,.56,true)))continue
     if(b.rings.some(r=>inside(x,z,r)||along(x,z,r,.56,true)))floor=Math.max(floor,b.top-ground(x,z)+.5)
    }
    return floor
@@ -87,11 +109,12 @@ export function geography(isOld){
        if(!blocked(a,b,y))return [a,b]
      }
    }
-   return isOld?[0,0]:[105,-5]
+   return isMain?[-165,145]:isOld?[0,0]:[105,-5]
  }
- return {...d,buildings,entrances,isOld,ground,nature,places,landmarks,support,blocked,clear,waters,bridges,
-   name:isOld?'Changping No. 200':'New Yanyuan',zh:isOld?'昌平校区 · 200号':'新燕园校区',
-   home:isOld?[6,20,.28,.76,525]:[55,-25,-.39,.72,600],
-   start:isOld?[142,53,1.73]:[106,-61,0],
+ return {...d,buildings,entrances,campus,isOld,isMain,isNew,ground,nature,places,landmarks,support,blocked,clear,waters,bridges,
+   freeze(value){frozen=value},
+   name:isMain?'Yanyuan':isOld?'Changping No. 200':'Xinyanyuan',zh:isMain?'燕园校区':isOld?'昌平校区 · 200号':'新燕园校区',
+   home:isMain?[-52,-58,-.48,.75,730]:isOld?[6,20,.28,.76,525]:[55,-25,-.39,.72,600],
+   start:isMain?[...entrances[0].pos(0,entrances[0].approach),entrances[0].yaw]:isOld?[142,53,1.73]:[106,-61,0],
    size:isOld?1350:1750}
 }

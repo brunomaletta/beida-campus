@@ -1,6 +1,16 @@
-# Changping in 3D
+# Peking University in 3D
 
-Explore Peking University’s two Changping campuses in a browser. Choose [New Yanyuan](https://brunomaletta.github.io/beida-campus/?campus=new) or [Changping No. 200](https://brunomaletta.github.io/beida-campus/?campus=200).
+Explore three sites in Beijing in one browser viewer.
+
+| Campus | Area | Mapped buildings | With floor counts | With heights |
+| --- | --- | ---: | ---: | ---: |
+| [Yanyuan · 燕园](https://brunomaletta.github.io/beida-campus/?campus=yanyuan) | Haidian, main campus | 235 | 190 | 76 |
+| [Xinyanyuan · 新燕园](https://brunomaletta.github.io/beida-campus/?campus=new) | Machikou, Changping | 54 | 15 | 1 |
+| [Changping No. 200 · 昌平校区](https://brunomaletta.github.io/beida-campus/?campus=200) | Shisanling, Changping | 25 | 0 | 0 |
+
+Start at [Yanyuan’s West Gate](https://brunomaletta.github.io/beida-campus/?campus=yanyuan&gate=west) or [Xinyanyuan’s South Gate](https://brunomaletta.github.io/beida-campus/?campus=new&gate=south).
+
+## Controls
 
 Choose a campus at the upper left, then press **2** or select **Explore**. Start on foot and double-tap **Space** to fly. Walk and flight use the same controls. Click the scene to look around with the mouse. Escape releases the cursor. You can also drag without capturing the mouse.
 
@@ -29,9 +39,15 @@ Select a building in Orbit or Map for detail views and **Walk here**. Search acc
 
 ### Gates and lighting
 
-Search for **gate** or **门**, then select **Walk here** to start facing the entrance. In Explore, selecting a gate takes you there directly. New Yanyuan has [South](https://brunomaletta.github.io/beida-campus/?campus=new&gate=south), [East](https://brunomaletta.github.io/beida-campus/?campus=new&gate=east), [North](https://brunomaletta.github.io/beida-campus/?campus=new&gate=north) and [Southwest](https://brunomaletta.github.io/beida-campus/?campus=new&gate=southwest) gates. No. 200 has [North](https://brunomaletta.github.io/beida-campus/?campus=200&gate=north) and [South](https://brunomaletta.github.io/beida-campus/?campus=200&gate=south) gates.
+Search for **gate** or **门**, then select **Walk here** to start facing the entrance. In Explore, selecting a gate takes you there directly. Yanyuan includes the West, East, South, Southeast, West Side and East Side gates. Xinyanyuan has [South](https://brunomaletta.github.io/beida-campus/?campus=new&gate=south), [East](https://brunomaletta.github.io/beida-campus/?campus=new&gate=east), [North](https://brunomaletta.github.io/beida-campus/?campus=new&gate=north) and [Southwest](https://brunomaletta.github.io/beida-campus/?campus=new&gate=southwest) gates. No. 200 has [North](https://brunomaletta.github.io/beida-campus/?campus=200&gate=north) and [South](https://brunomaletta.github.io/beida-campus/?campus=200&gate=south) gates.
 
 The viewer follows the device clock in Beijing time (Asia/Shanghai), wherever you open it. Seasons start in March, June, September and December. Daylight and shadows use the date and campus coordinates. Weather is manual. Set the hour or season independently in the clock panel, then choose **Use Beijing time & season** to resume both. A shared view keeps manual choices and leaves the other settings live. A manual season uses a representative date for the sunlight.
+
+### Winter
+
+In winter the viewer gives deciduous trees bare branches, puts snow on rooftops, grass and evergreens, and freezes the lakes. Walk onto the simulated ice at Weiming Lake or Jing Lake. Changing seasons while on the ice moves you back to shore. The ice and snow cover are artistic choices and give no information about real conditions or access.
+
+Select **Snow** under **Weather** in the clock panel to start falling snow. This works independently of the season. [Preview a snowy winter afternoon at West Gate](https://brunomaletta.github.io/beida-campus/?campus=yanyuan&gate=west&weather=Snow&season=Winter&hour=13).
 
 ## Run locally
 
@@ -41,17 +57,18 @@ To edit the source, use Node.js 20 or later and run `npm ci`, then `npm test` an
 
 ## What the model represents
 
-This is an independent visualization for exploration. It should not be used for navigation. The two sets of mapped buildings contain 54 and 25 features respectively, including multi-part footprints. Ground-level movement follows gently smoothed terrain. The collision model uses the campus boundary, building outlines and water with exceptions for mapped bridges. Small props and plants are decorative. Interiors are not represented.
+This is an independent visualization for exploration. It should not be used for navigation. Building counts include multi-part footprints. Yanyuan covers the main university boundary and includes Weiming Lake, Boya Tower, the library and the Jingyuan courtyards. Ground-level movement follows gently smoothed terrain. The collision model uses the campus boundary, building outlines and water with exceptions for mapped bridges. Small props and plants are decorative. Interiors are not represented.
 
-Fifteen buildings in New Yanyuan have mapped floor counts, one of which also has a height tag. No. 200 has no mapped floor counts in this extract. Other heights, façades, entrance positions, materials, planting and lighting are approximations. A few unnamed buildings have numbered display names. The map may omit buildings, reflect a different use or show a site under construction. The skyline uses angular profiles from three distance bands. Local elevations are smoothed and leveled near the lake. The outlying scenery is illustrative.
+Heights without map tags are estimates. Façades, gate designs, materials, planting and lighting are approximations. A few unnamed buildings have numbered display names. The map may omit buildings, reflect a different use or show a site under construction. The skyline uses angular profiles from three distance bands. Local elevations are smoothed and leveled near the lake. The outlying scenery is illustrative.
 
 ## Sources and credits
 
-- Map and campus data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Campus boundaries [217111712](https://www.openstreetmap.org/way/217111712) and [629215820](https://www.openstreetmap.org/way/629215820). The adapted machine-readable databases [new.json](src/new.json) and [old.json](src/old.json) are available under ODbL 1.0. Local coordinates are in meters east and south of the listed longitude and latitude origin. The files include simplified paths, building rings, surface polygons and English display names.
-- Gate locations in [entrances.js](src/entrances.js) use the same ODbL terms. OSM supplies the [east gate](https://www.openstreetmap.org/node/2264189246) and No. 200’s [north](https://www.openstreetmap.org/node/10252328344) and [south](https://www.openstreetmap.org/node/9105575807) gates. Other Changping placements follow road and boundary geometry. [PKU’s gate list](https://bwb.pku.edu.cn/tzgg/94d28fc102854b658370ad2f1a263d28.htm), a [southwest gate notice](https://zwb.pku.edu.cn/zbtb/zbgg/50120zwb390000.htm) and a [south gate photograph](https://www.pkuef.org/info/1020/5569.htm) informed the models. Gate designs are illustrative and do not indicate public access.
+- Map and campus data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Campus boundaries [1330709889](https://www.openstreetmap.org/way/1330709889), [217111712](https://www.openstreetmap.org/way/217111712) and [629215820](https://www.openstreetmap.org/way/629215820). The adapted machine-readable databases [yan.json](src/yan.json), [new.json](src/new.json) and [old.json](src/old.json) are available under ODbL 1.0. Local coordinates are in meters east and south of the listed longitude and latitude origin. The files include simplified paths, building rings, surface polygons and English display names.
+- Gate locations in [entrances.js](src/entrances.js) use the same ODbL terms. OSM supplies the Yanyuan entrance nodes, Xinyanyuan’s [east gate](https://www.openstreetmap.org/node/2264189246) and No. 200’s [north](https://www.openstreetmap.org/node/10252328344) and [south](https://www.openstreetmap.org/node/9105575807) gates. Other Changping placements follow road and boundary geometry. [PKU’s gate list](https://bwb.pku.edu.cn/tzgg/94d28fc102854b658370ad2f1a263d28.htm), a [southwest gate notice](https://zwb.pku.edu.cn/zbtb/zbgg/50120zwb390000.htm) and a [south gate photograph](https://www.pkuef.org/info/1020/5569.htm) informed the models. Gate designs are illustrative and do not indicate public access.
 - The sunlight model uses [NOAA’s solar position equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF).
 - Meta and World Resources Institute (WRI), 2026. [Version 2 High Resolution Canopy Height Maps (CHMv2)](https://registry.opendata.aws/dataforgood-fb-forestsv2/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Source imagery for CHM © 2016 Vantor. Accessed December 20, 2026. The model samples estimated heights and canopy peaks from tiles 1321001030 and 1321001032 and adds illustrative trees along streets and in open areas. Tree lists in the nature JSON files are adapted using the OSM data above and are shared under ODbL 1.0 with attribution to both sources.
 - [Copernicus Digital Elevation Model](https://registry.opendata.aws/copernicus-dem/), accessed December 20, 2026. The `h` and `sky` fields in the nature JSON files are adapted from GLO-30 and GLO-90. [Copernicus DEM access and license](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM). Produced using Copernicus WorldDEM™-30 and WorldDEM™-90 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA. All rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus DEM.
-- Campus references include the [New Yanyuan photo gallery](https://www.cpc.pku.edu.cn/info/1055/1912.htm) and [PKU Computer Science retrospective](https://cs.pku.edu.cn/info/1263/2288.htm). No university photography is bundled.
+- Yanyuan references include [PKU’s main campus map](https://www.sis.pku.edu.cn/docs/20191217084601713648.pdf), [the West Gate](https://fdcb.pku.edu.cn/yyww/wwxx/045978a02a80498bb9748de2b67c8425.htm) and [PKU’s campus landmarks](https://www.pku.edu.cn/visit.html). PKU also describes [Xinyanyuan](https://www.cpc.pku.edu.cn/dwgk/xyyxqjj.htm) and [No. 200](https://www.cpc.pku.edu.cn/info/1088/1801.htm) separately.
+- Changping references include the [New Yanyuan photo gallery](https://www.cpc.pku.edu.cn/info/1055/1912.htm) and [PKU Computer Science retrospective](https://cs.pku.edu.cn/info/1263/2288.htm). No university photography is bundled.
 - The interaction design and data choices were inspired by [Kun Qian’s PKU-3D](https://github.com/sldyns/PKU-3D). This viewer uses its own code and models.
 - [Three.js](https://github.com/mrdoob/three.js), MIT, and [Manrope](https://fontsource.org/fonts/manrope), SIL Open Font License 1.1. Both license texts are included in the built HTML.

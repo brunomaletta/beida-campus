@@ -1,3 +1,4 @@
+import {westGate} from './yanyuan.js'
 import * as T from 'three'
 
 function inscription(scene,gate,u,h,w,front,base){
@@ -59,25 +60,28 @@ export function gatesModel(d,scene,box,bulb,targets){
      }
      part(center,level+rise+.37,0,.32,.32,.18,gold,Math.PI/4)
    }
-   for(const dir of [-1,1]){
-     tower(dir*span,h,grand?1.96:1.28,true)
-     tower(dir*outer,h*.79,grand?1.49:1.08,false)
-     arch(dir*(span+side/2),side/2,h*.58,grand?1.25:.57)
-     const length=gate.width-outer
-     part(dir*(outer+length/2),.06,0,length,.67,.63,brick)
-     part(dir*(outer+length/2),.44,0,length,.18,.79,cream)
-     for(let j=0;j<length;j+=.31)part(dir*(outer+j),1.16,0,.06,1.58,.06,iron)
-     for(const v of [.7,1.66,1.81])part(dir*(outer+length/2),v,0,length,.065,.09,iron)
-     part(dir*gate.width,.78,0,.66,2.42,.66,brick)
-     part(dir*gate.width,2.06,0,.82,.2,.82,cream)
-     for(let j=0;j<10;j++){
-       const s=dir*(span-(grand?1.14:.78))
-       part(s,1.14,-j*.3,.08,2.15,.072,iron)
-       part(s,2.24,-j*.3,.1,.11,.1,gold)
+   if(gate.west)westGate(scene,gate,part,y)
+   else{
+     for(const dir of [-1,1]){
+       tower(dir*span,h,grand?1.96:1.28,true)
+       tower(dir*outer,h*.79,grand?1.49:1.08,false)
+       arch(dir*(span+side/2),side/2,h*.58,grand?1.25:.57)
+       const length=gate.width-outer
+       part(dir*(outer+length/2),.06,0,length,.67,.63,brick)
+       part(dir*(outer+length/2),.44,0,length,.18,.79,cream)
+       for(let j=0;j<length;j+=.31)part(dir*(outer+j),1.16,0,.06,1.58,.06,iron)
+       for(const v of [.7,1.66,1.81])part(dir*(outer+length/2),v,0,length,.065,.09,iron)
+       part(dir*gate.width,.78,0,.66,2.42,.66,brick)
+       part(dir*gate.width,2.06,0,.82,.2,.82,cream)
+       for(let j=0;j<10;j++){
+         const s=dir*(span-(grand?1.14:.78))
+         part(s,1.14,-j*.3,.08,2.15,.072,iron)
+         part(s,2.24,-j*.3,.1,.11,.1,gold)
+       }
+       for(const v of [.3,1.65,2.01])part(dir*(span-(grand?1.14:.78)),v,-1.35,.095,.08,2.84,iron)
      }
-     for(const v of [.3,1.65,2.01])part(dir*(span-(grand?1.14:.78)),v,-1.35,.095,.08,2.84,iron)
+     if(!grand)arch(0,span,h*.73,.84)
    }
-   if(!grand)arch(0,span,h*.73,.84)
    const pick=new T.Mesh(new T.BoxGeometry(gate.width*2,h,2),new T.MeshBasicMaterial({visible:false}))
    pick.position.set(gate.center[0],y+h/2,gate.center[1]);pick.rotation.y=-yaw
    pick.userData.place=gate;targets.push(pick);scene.add(pick)

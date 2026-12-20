@@ -59,6 +59,7 @@ export function makeGround(d,scene){
  }
  area(g,[d.edge],'#a8bb73','#c0be97',4)
  for(const s of d.surfaces){
+   if(s.kind==='garden')area(g,s.poly,'#8ba360')
    if(s.kind==='forest')area(g,s.poly,'#849f61')
    if(s.kind==='grass')area(g,s.poly,'#a7be69')
  }
@@ -74,21 +75,26 @@ export function makeGround(d,scene){
      for(let w=18;w>=2;w-=3){
        g.lineWidth=w;g.strokeStyle='#94dfc425';g.stroke()
      }
-     for(let i=0;i<18500;i++){
+     const bounds=s.poly[0]
+     const xs=bounds.map(p=>p[0]),zs=bounds.map(p=>p[1])
+     const x0=Math.min(...xs),z0=Math.min(...zs),w=Math.max(...xs)-x0,h=Math.max(...zs)-z0
+     for(let i=0;i<w*h*.048;i++){
        g.fillStyle=i%3?'#d5fef242':'#296c862b'
-       g.fillRect(rand()*1200-600,rand()*1200-600,rand()*6,.5)
+       g.fillRect(x0+rand()*w,z0+rand()*h,rand()*6,.5)
      }
      g.restore()
-   }else if(s.kind==='track'){
+   }else if(s.kind==='track'||s.kind==='running'){
+     if(s.kind==='running'&&s.poly.length===1)continue
+     const [x,z]=d.isMain?[265,598]:[-82,80]
      area(g,s.poly,'#bf6651','#ddcec1',2)
      for(let i=1;i<6;i++){
-       g.save();g.translate(-82,80);g.scale(1-i*.029,1-i*.016);g.translate(82,-80)
+       g.save();g.translate(x,z);g.scale(1-i*.029,1-i*.016);g.translate(-x,-z)
        g.beginPath();path(g,s.poly[0]);g.strokeStyle='#edd3b7';g.lineWidth=.28;g.stroke();g.restore()
      }
    }else if(s.kind==='parking')area(g,s.poly,'#afafa2','#ded5bd',3)
    else if(['soccer','pitch','basketball','swimming_pool','badminton'].includes(s.kind))field(g,s)
  }
- for(const b of d.buildings)for(const p of b.rings)area(g,[p],'#b9b39f','#d4cbb4',8)
+ for(const b of d.buildings)for(const p of b.rings)area(g,p===b.poly?[p,...b.courts||[]]:[p],'#b9b39f','#d4cbb4',8)
  for(const gate of d.entrances){
    const {pos,outer:w}=gate
    area(g,[[pos(-w,-5),pos(w,-5),pos(w,6),pos(-w,6)]],'#c6bba7','#dad3bf',1.5)
@@ -131,18 +137,52 @@ export function makeGround(d,scene){
  const detail=new T.DataTexture(grain,256,256)
  detail.wrapS=detail.wrapT=T.RepeatWrapping;detail.magFilter=T.LinearFilter
  detail.generateMipmaps=true;detail.minFilter=T.LinearMipmapLinearFilter;detail.needsUpdate=true
+ // The red channel carries snow cover, green marks ice. Paths and bridges
+ // are plowed after every surface, leaving their layout legible in winter.
+ const cover=document.createElement('canvas'),m=cover.getContext('2d',{alpha:false})
+ cover.width=cover.height=2048;m.translate(1024,1024);m.scale(2048/S,2048/S)
+ m.fillStyle='#ff0000';m.fillRect(-S/2,-S/2,S,S)
+ for(const s of d.surfaces){
+    if(s.kind==='water')area(m,s.poly,'#00ff00')
+    else if(!['forest','grass','garden'].includes(s.kind))area(m,s.poly,'#bd0000')
+ }
+ for(const gate of d.entrances){
+   const {pos,outer:w}=gate
+   area(m,[[pos(-w,-6),pos(w,-6),pos(w,7),pos(-w,7)]],'#610000')
+   if(gate.grand)line(m,[pos(0,-75),pos(0,70)],5.6,'#500000')
+ }
+ m.lineCap=m.lineJoin='round'
+ for(const r of d.roads)line(m,r.path,r.width+.55,r.width<5?'#640000':'#250000')
+ const mask=new T.CanvasTexture(cover)
+ const winter={value:0}
  const mat=new T.MeshLambertMaterial({map:tex})
- mat.userData.detail=detail
+ mat.userData.detail=detail;mat.userData.mask=mask
  mat.onBeforeCompile=shader=>{
    shader.uniforms.grain={value:detail}
-   shader.fragmentShader='uniform sampler2D grain;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   shader.uniforms.snowMask={value:mask}
+   shader.uniforms.isWinter=winter
+   shader.fragmentShader='uniform sampler2D grain, snowMask; uniform float isWinter;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    if(isWinter>.5){
+      vec2 coverage=texture2D(snowMask,vMapUv).rg;
+      float shade=dot(diffuseColor.rgb,vec3(.24,.62,.14));
+      vec3 snow=vec3(.86,.93,.99)*clamp(.56+shade, .47,1.);
+      vec2 iceUv=vMapUv*1700.;
+      float frost=texture2D(grain,iceUv*.005).r;
+      float scratch=abs(sin(dot(iceUv,vec2(.34,.9))+.8*frost));
+      float seam=1.-smoothstep(.012,.045+fwidth(scratch),scratch);
+      float detail=1.-smoothstep(.04,.4,length(fwidth(iceUv)));
+      vec3 ice=vec3(.38,.66,.85)*(.48+shade*1.34);
+      ice+=vec3(.34,.32,.28)*detail*(smoothstep(.83,.95,frost)*.52+seam*smoothstep(.8,.94,frost));
+      diffuseColor.rgb=mix(diffuseColor.rgb,snow,coverage.r);
+      diffuseColor.rgb=mix(diffuseColor.rgb,ice,coverage.g);
+    }
     diffuseColor.rgb*=texture2D(grain,vMapUv*85.).rgb*1.19;
    `)
  }
  const plane=new T.Mesh(geo,mat);plane.receiveShadow=true;scene.add(plane)
  const rim=new T.Mesh(new T.PlaneGeometry(16000,16000).rotateX(-Math.PI/2),new T.MeshLambertMaterial({color:0x9bae7a}))
  rim.position.y=-29;scene.add(rim)
- return {plane,mat}
+ return {plane,mat,winter,rim}
 }
 
 export function baseMap(d){
@@ -151,10 +191,10 @@ export function baseMap(d){
  g.fillStyle='#e9e8de';g.fillRect(-d.size/2,-d.size/2,d.size,d.size)
  g.lineJoin=g.lineCap='round'
  area(g,[d.edge],'#e1e8d4','#b7bba8',2)
- const colors={forest:'#b8d3b1',water:'#86c9de',grass:'#cae1a5',parking:'#d6d5cd',soccer:'#9cc08c',track:'#df9e87',swimming_pool:'#91cfde',garden:'#adcd9d'}
+ const colors={forest:'#b8d3b1',water:'#86c9de',grass:'#cae1a5',parking:'#d6d5cd',soccer:'#9cc08c',track:'#df9e87',running:'#df9e87',swimming_pool:'#91cfde',garden:'#adcd9d'}
  for(const s of d.surfaces)area(g,s.poly,colors[s.kind]||'#8bb9a9')
  for(const r of d.roads)line(g,r.path,r.width+1,'#fffefa')
- for(const b of d.buildings)for(const p of b.rings)area(g,[p],b.dorm?'#c3afa2':'#bb8e79','#a67d6c',1.4)
+ for(const b of d.buildings)for(const p of b.rings)area(g,p===b.poly?[p,...b.courts||[]]:[p],b.dorm?'#c3afa2':'#bb8e79','#a67d6c',1.4)
  for(const gate of d.entrances){
    const [x,z]=gate.center
    g.save();g.translate(x,z);g.rotate(gate.yaw)

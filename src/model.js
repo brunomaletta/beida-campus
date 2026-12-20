@@ -1,7 +1,33 @@
+import {winterTrees,snowCoating} from './winter.js'
+import {boyaTower} from './yanyuan.js'
 import {gatesModel} from './gates.js'
 import * as T from 'three'
-import {seeded,clamp,distance,inside,along} from './geography.js'
+import {seeded,clamp,distance,inside,along,nearLine} from './geography.js'
 import {makeGround} from './ground.js'
+
+// Subdivide each roof triangle and slope the tiles away from the nearest
+// exterior or courtyard wall. This also works on L- and U-shaped halls.
+function pitchedRoof(geo,rings,rise){
+ const xy=geo.attributes.position,idx=geo.index.array,vertices=[]
+ function emit([x,z]){
+   let dist=Infinity
+   for(const ring of rings)for(let i=0;i<ring.length;i++)
+    dist=Math.min(dist,nearLine(x,z,ring[i],ring[(i+1)%ring.length]))
+   vertices.push(x,z,-Math.min(rise,.21+dist*.46))
+ }
+ function divide(a,b,c,n){
+   if(n===0){emit(a);emit(b);emit(c);return}
+   const mid=(p,q)=>[(p[0]+q[0])*.5,(p[1]+q[1])*.5]
+   const u=mid(a,b),v=mid(b,c),w=mid(c,a)
+   divide(a,u,w,n-1);divide(b,v,u,n-1);divide(c,w,v,n-1);divide(u,v,w,n-1)
+ }
+ const p=i=>[xy.getX(i),xy.getY(i)]
+ for(let i=0;i<idx.length;i+=3)divide(p(idx[i]),p(idx[i+1]),p(idx[i+2]),3)
+ const result=new T.BufferGeometry()
+ result.setAttribute('position',new T.Float32BufferAttribute(vertices,3));result.computeVertexNormals()
+ geo.dispose()
+ return result
+}
 
 function facade(style){
  const c=document.createElement('canvas'),g=c.getContext('2d')
@@ -90,10 +116,13 @@ function paintLabel(scene,name,x,y,z,width,angle){
 export function model(d,scene){
  const rand=seeded(575)
  const ground=makeGround(d,scene)
- const masonry=new T.MeshLambertMaterial(), foliage=new T.MeshLambertMaterial({flatShading:true}), lamps=new T.MeshLambertMaterial({color:0xffefb4})
+ const winter={value:0}
+ const masonry=snowCoating(new T.MeshLambertMaterial(),winter), foliage=new T.MeshLambertMaterial({flatShading:true}), lamps=new T.MeshLambertMaterial({color:0xffefb4})
  const blocks=batch(scene,new T.BoxGeometry(),masonry), light=batch(scene,new T.BoxGeometry(),lamps,false)
  const box=blocks.add
  const trunks=batch(scene,new T.CylinderGeometry(.6,1,1,5),masonry,false)
+ const bare=winterTrees(scene)
+ const tips=batch(scene,new T.ConeGeometry(1,1,8),new T.MeshLambertMaterial(),false)
  const crowns=batch(scene,new T.IcosahedronGeometry(1,0),foliage)
  const pines=batch(scene,new T.ConeGeometry(1,1,8),foliage)
  const materials=[0,1,2,3,4].map((style)=>new T.MeshLambertMaterial({...facade(style),side:T.DoubleSide}))
@@ -108,55 +137,63 @@ export function model(d,scene){
  const roofMat=new Map()
  function structure(b,p,annex){
    const idx=b.number, vintage=d.isOld
-   const isLib=b.name==='Library',isArch=!vintage&&[27,28,51].includes(idx)
-   const style=b.dorm?(vintage?3:idx%3===1?2:1):vintage?(isLib?0:3):isArch?0:[34,33,42,50,44,48].includes(idx)?2:idx%2===0?4:0
-   const h=b.top-(annex?b.height*.19:0), floors=b.floors, floor=(b.height-.8)/floors
-   const roof=style===3?0x874431:style===1?0x8d5449:style===2?0x59626b:0xaeaaa0
+   const isLib=b.name==='Library',isArch=(d.isNew&&[27,28,51].includes(idx))||(d.isMain&&isLib)
+   const traditional=d.isMain&&b.roof
+   const rise=traditional?Math.min(3.6,b.height*.28):0
+   const style=traditional?(b.center[1]<40?3:2):b.dorm?(vintage?3:idx%3===1?2:1):vintage?(isLib?0:3):isArch?0:[34,33,42,50,44,48].includes(idx)?2:idx%2===0?4:0
+   const h=b.top-rise-(annex?b.height*.19:0), floors=b.floors, floor=(b.height-.8)/floors
+   const roof=traditional?(b.green?0x447465:0x545b60):style===3?0x874431:style===1?0x8d5449:style===2?0x59626b:0xaeaaa0
    const wall=[],uv=[],pts=p.map(([x,z])=>new T.Vector2(x,z))
+   const courts=annex?[]:b.courts||[]
    let longest=0,entry
-   for(let i=0;i<p.length;i++){
-     const [x,z]=p[i],[u,v]=p[(i+1)%p.length],len=Math.hypot(u-x,v-z)
-     if(len<.02)continue
-     const a=Math.atan2(v-z,u-x),mx=(u+x)/2,mz=(z+v)/2
-     const co=Math.cos(a),si=Math.sin(a),nx=si,nz=-co
-     const bottom=Math.min(d.ground(x,z),d.ground(u,v),h-b.height)-.5,tiles=Math.max(1,Math.round(len/(style===4?2.65:3.33)))
-     const l=tiles/8,t=(h-bottom)/(floor*2)
-     wall.push(x,bottom,z,x,h,z,u,h,v, x,bottom,z,u,h,v,u,bottom,v)
-     uv.push(l,1-t,l,1,0,1, l,1-t,0,1,0,1-t)
-     box(mx,h-.12,mz,len+.3,.54,.67,0xf4ebd5,a)
-     box(mx,h+.28,mz,len+.4,.32,.41,0xe2d7be,a)
-     box(mx,(h-b.height+bottom)/2+.44,mz,len+.12,h-b.height-bottom+.93,.41,0xa29887,a)
-     if(style===0||style===4||style===2)box(mx,h-floor*.97,mz,len+.2,.33,.58,0xeee6d6,a)
-     if(isArch&&len>5){
-       for(let j=0;j<len-1;j+=4.3){
-         const w=x+j*co+nx*.4,q=z+j*si+nz*.4
-         box(w,h-b.height*.5,q,.83,b.height-.28,.97,0xf9f0db,a)
-         box(w,h-1.2,q,1.12,.6,1.26,0xe9dfc7,a)
+   for(const ring of [p,...courts]){
+     for(let i=0;i<ring.length;i++){
+       const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length],len=Math.hypot(u-x,v-z)
+       if(len<.02)continue
+       const a=Math.atan2(v-z,u-x),mx=(u+x)/2,mz=(z+v)/2
+       const co=Math.cos(a),si=Math.sin(a),nx=si,nz=-co
+       const bottom=Math.min(d.ground(x,z),d.ground(u,v),h-b.height)-.5,tiles=Math.max(1,Math.round(len/(style===4?2.65:3.33)))
+       const l=tiles/8,t=(h-bottom)/(floor*2)
+       wall.push(x,bottom,z,x,h,z,u,h,v, x,bottom,z,u,h,v,u,bottom,v)
+       uv.push(l,1-t,l,1,0,1, l,1-t,0,1,0,1-t)
+       box(mx,h-.12,mz,len+.3,.54,traditional?1.75:.67,traditional?0x732d23:0xf4ebd5,a)
+       box(mx,h+.18,mz,len+.4,.32,traditional?2.24:.41,traditional?roof:0xe2d7be,a)
+       box(mx,(h-b.height+bottom)/2+.44,mz,len+.12,h-b.height-bottom+.93,.41,0xa29887,a)
+       if(style===0||style===4||style===2)box(mx,h-floor*.97,mz,len+.2,.33,.58,0xeee6d6,a)
+       if(isArch&&len>5){
+         for(let j=0;j<len-1;j+=4.3){
+           const w=x+j*co+nx*.4,q=z+j*si+nz*.4
+           box(w,h-b.height*.5,q,.83,b.height-.28,.97,0xf9f0db,a)
+           box(w,h-1.2,q,1.12,.6,1.26,0xe9dfc7,a)
+         }
        }
+       const score=len*(.72+.26*nz)
+       if(ring===p&&score>longest&&len>6){entry={mx,mz,a,nx,nz,len};longest=score}
      }
-     const score=len*(.72+.26*nz)
-     if(score>longest&&len>6){entry={mx,mz,a,nx,nz,len};longest=score}
    }
    const geo=new T.BufferGeometry()
    geo.setAttribute('position',new T.Float32BufferAttribute(wall,3))
    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals()
    const faces=new T.Mesh(geo,materials[style])
-   const capGeo=new T.ShapeGeometry(new T.Shape(pts))
+   const shape=new T.Shape(pts)
+   shape.holes=courts.map(ring=>new T.Path(ring.map(q=>new T.Vector2(...q))))
+   let capGeo=new T.ShapeGeometry(shape)
+   if(traditional)capGeo=pitchedRoof(capGeo,[p,...courts],rise)
    capGeo.rotateX(Math.PI/2);capGeo.translate(0,h,0)
-   if(!roofMat.has(roof))roofMat.set(roof,new T.MeshLambertMaterial({color:roof,side:T.DoubleSide}))
+   if(!roofMat.has(roof))roofMat.set(roof,snowCoating(new T.MeshLambertMaterial({color:roof,side:T.DoubleSide}),winter))
    const cap=new T.Mesh(capGeo,roofMat.get(roof))
    for(const mesh of [faces,cap]){mesh.userData.place=b;targets.push(mesh);mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh)}
    // Roof service boxes and mechanical screens are illustrative.
    const bounds=capGeo.boundingBox|| (capGeo.computeBoundingBox(),capGeo.boundingBox)
-   for(let j=0;j<14;j++){
+   for(let j=0;!traditional&&j<14;j++){
      const x=T.MathUtils.lerp(bounds.min.x,bounds.max.x,rand()),z=T.MathUtils.lerp(bounds.min.z,bounds.max.z,rand())
-     if(!inside(x,z,p)||along(x,z,p,4,true))continue
+     if(!inside(x,z,p)||along(x,z,p,4,true)||courts.some(r=>inside(x,z,r)))continue
      const s=rand()*2+1.8
      box(x,h+.62,z,s*1.5,1.2,s,0xc5c2b7)
      box(x,h+1.28,z,s*1.5+.2,.21,s+.2,0xe0ded3)
      box(x,h+1.45,z,s*.78,.17,s*.65,0x858683)
    }
-   if(entry&&!annex&&!isArch){
+   if(entry&&!annex&&!isArch&&h-b.top+b.height>4.15){
      const {mx,mz,a,nx,nz,len}=entry,y=d.ground(mx,mz),w=Math.min(11,len*.48)
      const build=(dist,dy,xs,ys,zs,col,shift=0)=>box(mx+nx*dist-nz*shift,y+dy,mz+nz*dist+nx*shift,xs,ys,zs,col,a)
      build(.16,1.65,w,3.35,.56,0x385569)
@@ -166,8 +203,8 @@ export function model(d,scene){
      if(b.zh)paintLabel(scene,b.zh,mx+nx*4.18,y+3.88,mz+nz*4.18,Math.min(7,w),a+Math.PI)
    }
  }
- d.buildings.forEach(b=>b.rings.forEach((p,i)=>structure(b,p,i)))
- if(!d.isOld){
+ d.buildings.forEach(b=>b.boya?boyaTower(b,scene,box,targets):b.rings.forEach((p,i)=>structure(b,p,i)))
+ if(d.isNew){
    // Portico on the south-facing concave side of the library.
    const y=d.ground(107,-133),h=d.buildings[28].top
    box(107,y+4,-136,24,8,2.6,0x375166)
@@ -217,16 +254,20 @@ export function model(d,scene){
  const autumn=[0x788536,0x637942,0x486b3b,0x889544,0xd69433,0xf4bd38,0xc35e26,0xeca439,0xa3a838,0xab502d]
  const summer=[0x4b803e,0x367347,0x57893a,0x588937,0x86a942,0x86a748,0x47753b,0x578536,0x839f3a,0x3f7946]
  const spring=[0x79ad54,0x549047,0x84ac54,0x91b854,0xdccdae,0xe7aaad,0xe8bab1,0xa3bd50,0x81a543,0x65913c]
- const winter=[0xa39e8a,0x968f7d,0xbab3a4,0x887c68,0xb1a18e,0xccc4b1,0x907f6d,0xb5ab96,0x89816f,0x897b68]
  const keys=[]
  function tree(x,z,h,far=false){
    if(nearGate(x,z))return
+   if(d.isMain&&x>94&&x<151&&Math.abs(z+97.64+(x-95.76)*.125)<4)return
    const y=d.ground(x,z),w=h*(.255+rand()*.142),pine=rand()<.18,k=Math.floor(rand()*10)
    trunks.add(x,y+h*.29,z,h*.026,h*.59,h*.026,0x664d37)
    if(pine){
+     tips.add(x,y+h*.88,z,w*.50,h*.50,w*.49,0xe9f3f9)
+     tips.add(x,y+h*.72,z,w*.71,h*.42,w*.71,0xe1edf6)
      pines.add(x,y+h*.61,z,w*.8,h*.85,w*.8,rand()<.5?0x2b5844:0x38674b)
      if(!far)pines.add(x,y+h*.77,z,w*.61,h*.68,w*.61,0x477748)
    }else{
+     const spread=Math.min(h,w*3.27)
+     bare.add(x,y,z,spread,h)
      let n=far?1:3
      for(let i=0;i<n;i++){
        const r=i===0?1:.72,off=i?i===1?.5:-.5:0
@@ -236,21 +277,37 @@ export function model(d,scene){
    }
  }
  for(const p of d.nature.trees){
-   if(!d.isOld && Math.abs(p[0]-107)<11 && p[1]<-93 && p[1]>-139)continue
+   if(d.isNew && Math.abs(p[0]-107)<11 && p[1]<-93 && p[1]>-139)continue
    tree(...p)
  }
+ const roads=d.roads.map(r=>{
+   const xs=r.path.map(q=>q[0]),zs=r.path.map(q=>q[1]),w=r.width*.5+2
+   return {path:r.path,w,x1:Math.min(...xs)-w,x2:Math.max(...xs)+w,z1:Math.min(...zs)-w,z2:Math.max(...zs)+w}
+ })
  for(let i=0;i<2600;i++){
    const x=(rand()-.5)*d.size,z=(rand()-.5)*d.size
-   if(!inside(x,z,d.edge)&&!d.roads.some(r=>along(x,z,r.path,r.width*.5+2)))tree(x,z,7+rand()*11,true)
+   if(!inside(x,z,d.edge)&&!roads.some(r=>x>r.x1&&x<r.x2&&z>r.z1&&z<r.z2&&along(x,z,r.path,r.w)))tree(x,z,7+rand()*11,true)
  }
- const canopy=crowns.done()
+ const canopy=crowns.done(),caps=tips.done()
+ bare.done()
  blocks.done();light.done();trunks.done();pines.done()
+ let current
  function season(key){
-   let colors={spring,summer,autumn,winter}[key]
+   if(key===current)return
+   current=key
+   const frozen=key==='winter'
+   d.freeze(frozen)
+   winter.value=frozen?1:0
+   bare.visible(frozen);caps.visible=frozen
+   ground.rim.material.color.set(frozen?0xd4dce2:0x9bae7a)
+   canopy.visible=!frozen
+   ground.winter.value=winter.value
+   ground.mat.color.set({spring:0xf0ffe9,summer:0xe5ffe5,autumn:0xfff3dd,winter:0xffffff}[key])
+   if(frozen)return
+   const colors={spring,summer,autumn}[key]
    const col=new T.Color()
    keys.forEach((k,i)=>canopy.setColorAt(i,col.set(colors[k])))
    canopy.instanceColor.needsUpdate=true
-   ground.mat.color.set({spring:0xf0ffe9,summer:0xe5ffe5,autumn:0xfff3dd,winter:0xe0e6fa}[key])
  }
- return {targets,season,materials,lamps,ground:ground.plane}
+ return {targets,season,materials,lamps,updateTrees:bare.update,ground:ground.plane}
 }

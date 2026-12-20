@@ -28,9 +28,14 @@ function dispose(){
  if(!scene)return
  const items=new Set()
  scene.traverse(o=>{
-   for(const q of [o.geometry,o.material,o.material?.map,o.material?.emissiveMap,o.material?.userData.detail,o.isInstancedMesh?o:null,o.shadow])if(q)items.add(q)
+   for(const q of [o.geometry,o.material,o.material?.map,o.material?.emissiveMap,o.material?.userData.detail,o.material?.userData.mask,o.isInstancedMesh?o:null,o.shadow])if(q)items.add(q)
  })
- for(const m of items)m.dispose()
+ for(const m of items){
+   m.dispose()
+   if(m.isCanvasTexture)m.image.width=m.image.height=1
+ }
+ if(atlas)atlas.width=atlas.height=1
+ renderer.renderLists.dispose()
 }
 function resetCamera(){
  const [x,z,yaw,pitch,dist]=data.home
@@ -42,13 +47,13 @@ function resize(){
  const p=Math.min(devicePixelRatio,2);plan.width=innerWidth*p;plan.height=innerHeight*p
  dirty=true
 }
-function initCampus(old){
+function initCampus(campus){
  release();dispose();selectedLine=null
- data=geography(old);scene=new T.Scene()
+ data=geography(campus);scene=new T.Scene()
  atlas=baseMap(data);env=sky(scene,data);buildings=model(data,scene)
  clearPick();stopTour();closePops();search.value=''
  $('name').textContent=data.name
- all('[data-campus]').forEach(b=>b.classList.toggle('current',old===(b.dataset.campus==='old')))
+ all('[data-campus]').forEach(b=>b.classList.toggle('current',campus===b.dataset.campus))
  state=resetCamera();transition=null;beforeMap=null
  $('labels').replaceChildren()
  pins=data.places.map(place=>{
@@ -170,7 +175,7 @@ function changeMode(m){
  if(m===state.mode)return
  if(m==='map'){
    beforeMap={...state};state={...state,mode:m,yaw:0,zoom:state.mode==='orbit'&&state.dist>350?1:2.6}
-   if(state.zoom===1){state.x=0;state.z=data.isOld?0:70}
+   if(state.zoom===1){state.x=0;state.z=data.isOld?0:data.isMain?25:70}
  }else if(m==='orbit'){
    if(state.mode==='map')state={...resetCamera(),x:state.x,z:state.z,dist:lim(data.size/(state.zoom*2),65,1000)}
    else{
@@ -199,7 +204,7 @@ function displayPlan(){
  if(beforeMap)arrow(ctx,beforeMap.x,beforeMap.z,beforeMap.yaw,1/s)
 }
 function scale(){
- return state.zoom*Math.min(innerWidth/(data.isOld?1050:1480),innerHeight/(data.isOld?735:1330))
+ return state.zoom*Math.min(innerWidth/(data.isOld?1050:data.isMain?1160:1480),innerHeight/(data.isOld?735:data.isMain?1770:1330))
 }
 function arrow(g,x,z,angle,k){
  g.save();g.translate(x,z);g.rotate(angle);g.scale(k,k)
@@ -225,12 +230,13 @@ function labels(){
    let [x,z]=b.center,pr=data.landmarks.indexOf(b)
    if(b===picked)pr=-2
    const range=Math.hypot(state.x-x,state.z-z)
-   if(b.gate&&b!==picked)pr=isMap?-.7:range<160?-.5:7.5
+   if(b.gate&&b!==picked&&!b.west)pr=isMap?-.7:range<160?-.5:7.5
    if(b.gate&&state.mode==='explore'&&range<42){el.hidden=true;continue}
    const detail=isMap?scale()>1.5:state.mode==='orbit'?state.dist<280:true
    if((!$('showLabels').checked&&b!==picked)||(pr===-1&&(!detail||!b.zh||range>260))){el.hidden=true;continue}
    if(!isMap){
     p.set(x,b.top+(state.mode==='explore'&&!state.flying?11:1.6),z)
+   if(state.mode==='explore'&&range>(!state.flying?150:state.alt*2+250)){el.hidden=true;continue}
    if(state.mode==='explore'&&state.alt<45){
      const dist=p.distanceTo(camera.position)
      if(dist>400){el.hidden=true;continue}
@@ -239,7 +245,7 @@ function labels(){
      if(q&&q.distance<dist&&q.object.userData.place!==b){el.hidden=true;continue}
    }
    p.project(camera)
-    if(p.z>1||p.z<0||(state.mode==='explore'&&range>(!state.flying?150:state.alt*2+250))){el.hidden=true;continue}
+    if(p.z>1||p.z<0){el.hidden=true;continue}
     x=(1+p.x)*W/2;z=(1-p.y)*H/2-19
    }else{x=(x-state.x)*scale()+W/2;z=(z-state.z)*scale()+H/2-17}
    const w=($('language').value==='中文'&&b.zh?b.zh.length*13:b.name.length*7)+38
@@ -267,6 +273,11 @@ function walkTo(place){
    clearPick();modesUI();return
  }
  const [a,b]=place.center
+ if(place.walk){
+   const [x,z,pitch]=place.walk
+   state={...state,mode:'explore',x,z,yaw:Math.atan2(a-x,z-b),alt:eye,pitch,flying:false,vy:0,lastFloor:0,sneak:false}
+   clearPick();modesUI();return
+ }
  const candidates=[]
  for(let t=0;t<2*pi;t+=pi/24){
   for(let r=14;r<place.radius+55;r+=3){
@@ -283,7 +294,7 @@ function walkTo(place){
   }
  }
  const best=candidates.sort((a,b)=>a.score-b.score)[0]
- const [x,z]=place.key==='lake'?[83,183]:place.key==='b28'&&!data.isOld?[107,-90]:best?[best.x,best.z]:data.clear(a,b)
+ const [x,z]=place.key==='lake'?[83,183]:place.key==='b28'&&data.isNew?[107,-90]:best?[best.x,best.z]:data.clear(a,b)
  const [px,pz]=data.clear(x,z)
  state={...state,mode:'explore',flying:false,vy:0,lastFloor:0,sneak:false,x:px,z:pz,yaw:Math.atan2(a-px,pz-b),alt:1.68,pitch:place.rings?-.12:0}
  clearPick();modesUI()
@@ -306,13 +317,13 @@ function pick(b){
  if(state.mode==='map')animateTo({x,z,zoom:Math.max(state.zoom,2)})
  else if(state.mode==='explore')walkTo(b)
  else{
-   const dist=b.gate?b.radius*2.25:lim(b.radius*2.65+48,85,360)
-   animateTo({x,z,dist,pitch:b.gate?.215:.57,alt:(b.height||0)*.42,yaw:b.yaw||0})
+   const dist=b.boya?75:b.gate?b.radius*2.25:lim(b.radius*2.65+48,85,360)
+   animateTo({x,z,dist,pitch:b.gate?.215:b.boya?.28:.57,alt:(b.height||0)*.42,yaw:b.boya?1.17:b.yaw||0})
  }
  if(!picked)return
  $('poi').innerHTML='<button class="close" aria-label="Close place">'+ico('close')+'</button><small>'+data.name+'</small><h2>'+b.name+'</h2><span>'+b.zh+'</span>'+
  (b.gate?'<p>'+(b.node?'Mapped entrance':'Approximate location')+' · Modeled exterior</p>':'')+
- (b.rings?'<p>'+b.floors+' floors'+(b.levels?'':' (estimated)')+' · '+(b.height===45?'45 m mapped':'~'+Math.round(b.height)+' m high')+'</p>':'')+
+ (b.rings?'<p>'+b.floors+' floors'+(b.levels?'':' (estimated)')+' · '+(b.measured?b.height+' m mapped':'~'+Math.round(b.height)+' m high')+'</p>':'')+
  '<div class="tags"><button data-view="front">Front</button><button data-view="side">Side</button><button data-view="back">Back</button><button data-view="roof">Top</button></div>'+
  '<button class="primary">'+ico('walk')+'Walk here</button>'
  $('poi').hidden=false
@@ -351,8 +362,8 @@ function results(){
  }
 }
 function credits(){
- dialog.querySelector('article').innerHTML=`<h2>About Changping</h2>
- <p>An independent 3D interpretation of Peking University’s two campuses in Changping, Beijing. Building outlines, streets, water and fields are based on <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a>. Data are available under <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank">ODbL 1.0</a> in the <a href="https://github.com/brunomaletta/beida-campus/tree/main/src" target="_blank">project repository</a>.</p>
+ dialog.querySelector('article').innerHTML=`<h2>About the campuses</h2>
+ <p>An independent 3D interpretation of Peking University in Haidian and Changping, Beijing. Building outlines, streets, water and fields are based on <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a>. Data are available under <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank">ODbL 1.0</a> in the <a href="https://github.com/brunomaletta/beida-campus/tree/main/src" target="_blank">project repository</a>.</p>
  <p>Most heights are estimates. Roofs, façades, gates, tree locations and furnishings are illustrative. Use this model for exploration only. It does not show reliable access routes.</p>
  <p>Tree cover adapted from <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/" target="_blank">Meta & WRI CHMv2</a> (2026, CC BY 4.0). Source imagery for CHM © 2016 Vantor. Elevations and mountain silhouettes adapted from the Copernicus DEM.</p>
  <p>Produced using Copernicus WorldDEM™-30 and WorldDEM™-90 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA. All rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus DEM.</p>
@@ -566,11 +577,11 @@ function controls(){
  $('finder').onclick=()=>search.focus()
  search.onfocus=()=>{release();results()};search.oninput=results
  all('[data-campus]').forEach(b=>b.onclick=()=>{
-   const old=b.dataset.campus==='old'
+   const campus=b.dataset.campus
    closePops()
-   if(old===data.isOld)return
+   if(campus===data.campus)return
    $('load').hidden=false
-   requestAnimationFrame(()=>requestAnimationFrame(()=>{initCampus(old);replaceURL()}))
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{initCampus(campus);replaceURL()}))
  })
  $('showLabels').onchange=()=>dirty=true;$('showMini').onchange=modesUI
  $('shadows').onchange=lighting;$('language').onchange=renderNames
@@ -582,7 +593,10 @@ function controls(){
  }
  $('now').onclick=()=>syncBeijing(true)
  $('hour').oninput=()=>{liveHour=false;lighting()}
- $('season').onchange=()=>{liveSeason=false;lighting()}
+ $('season').onchange=()=>{
+   liveSeason=false;lighting()
+   if($('season').value==='Winter')note('Winter · You can walk on the simulated ice')
+ }
  $('weather').onchange=lighting
  all('[data-time]').forEach(b=>b.onclick=()=>{liveHour=false;$('hour').value=b.dataset.time;lighting()})
  $('full').onclick=async()=>{
@@ -609,7 +623,7 @@ function controls(){
  window.addEventListener('resize',()=>{resize();modesUI()})
 }
 function replaceURL(full=false){
- const u=new URL(location.href);u.search='';u.searchParams.set('campus',data.isOld?'200':'new')
+ const u=new URL(location.href);u.search='';u.searchParams.set('campus',data.campus)
  if(full){
    u.searchParams.set('view',state.mode)
    if(state.mode==='explore'&&state.flying)u.searchParams.set('flying','1')
@@ -664,10 +678,10 @@ function loop(t){
    if(!transition){state.yaw+=dt*.095;dirty=true}
  }
  advance(t);physicsTick()
- if(dirty||$('weather').value==='Rain'){
+ if(dirty||['Rain','Snow'].includes($('weather').value)){
    if(state.mode==='map')displayPlan()
    else{
-    cameraUpdate();env.update(camera,t/1000);renderer.render(scene,camera)
+    cameraUpdate();buildings.updateTrees(camera.position);env.update(camera,t/1000);renderer.render(scene,camera)
     $('compass').querySelector('svg').style.transform='rotate('+(-state.yaw)+'rad)'
    }
    labels();locator();dirty=false;$('load').hidden=true
@@ -681,7 +695,9 @@ try{
  syncBeijing()
  setInterval(()=>syncBeijing(),5000)
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBeijing()})
- resize();initCampus(params.get('campus')==='200');restore();controls()
+ const requested=params.get('campus')
+ const campus=requested==='200'||requested==='old'?'200':['new','xinyanyuan'].includes(requested)?'new':'yanyuan'
+ resize();initCampus(campus);restore();controls()
  const entrance=data.entrances.find(g=>g.key===params.get('gate')+'-gate')
  if(entrance)walkTo(entrance)
  requestAnimationFrame(loop)

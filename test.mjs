@@ -26,14 +26,16 @@ console.log('Beijing time, midnight, sunlight and season changes passed')
 
 const module = await build({entryPoints:['src/geography.js'],bundle:true,write:false,format:'esm'})
 const { geography } = await import('data:text/javascript;base64,'+Buffer.from(module.outputFiles[0].contents).toString('base64'))
-for (const old of [false,true]) {
- const d=geography(old)
- assert.equal(d.buildings.length,old?25:54)
- assert.equal(d.buildings.filter(b=>b.levels).length,old?0:15)
+for (const campus of ['yanyuan','new','200']) {
+ const d=geography(campus),old=d.isOld
+ assert.equal(d.buildings.length,d.isMain?235:old?25:54)
+ assert.equal(d.buildings.filter(b=>b.levels).length,d.isMain?190:old?0:15)
  assert.equal(d.blocked(...d.start.slice(0,2)),false)
  assert.equal(d.blocked(9999,9999),true)
  for(const place of d.places) {
    assert.ok(Number.isFinite(place.top),place.name)
+   if(place.walk)assert.equal(d.blocked(...place.walk.slice(0,2)),false,place.name)
+   if(d.isMain&&!d.landmarks.includes(place))continue
    const [x,z]=d.clear(...place.center)
    assert.equal(d.blocked(x,z),false,place.name)
  }
@@ -44,13 +46,33 @@ for (const old of [false,true]) {
      assert.equal(d.blocked(a,z,100),false,b.name)
    }
  }
- if(!old){
+ assert.ok(d.landmarks.every(Boolean))
+ if(d.isMain){
+   assert.ok(d.blocked(33,-197),'Weiming Lake is water')
+   assert.ok(!d.blocked(-425.6,-178.1),'Alumni Bridge can be crossed')
+   assert.equal(d.blocked(152,-104),true,'Boya Tower is solid')
+   assert.equal(d.blocked(-30,106),false,'Library courtyard is open')
+ }else if(!old){
    assert.ok(d.blocked(4,209),'Jing Lake is water')
    assert.ok(!d.blocked(4,209,30),'Can fly above Jing Lake')
    assert.ok(!d.blocked(-238,-204),'Zhixing Bridge can be crossed')
    assert.ok(!d.blocked(-43,192),'Island is land')
    assert.ok(d.blocked(107,-151),'Library blocks walking')
  }else assert.ok(d.blocked(67,-200),'Swimming pool is water')
+ d.freeze(true)
+ if(old)assert.ok(d.blocked(67,-200),'Pool stays off limits in winter')
+ else{
+   const [x,z]=d.isMain?[33,-197]:[4,209]
+   assert.ok(!d.blocked(x,z),'Lake freezes')
+   const walker={mode:'explore',x,z,yaw:0,alt:eye,vy:0,flying:false}
+   const controls=motion()
+   controls.move(walker,d,0,4)
+   assert.ok(Math.abs(walker.z-(z-4))<1e-6)
+   d.freeze(false)
+   assert.ok(d.blocked(x,z),'Lake thaws')
+   controls.update(walker,d,1/60,32)
+   assert.ok(!d.blocked(walker.x,walker.z),'Walker returns to land after thaw')
+ }
  console.log('Campus geometry and collision tests passed for '+d.name)
 }
 
@@ -60,8 +82,8 @@ const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} == ${b}`)
 const tick=(p,s,d,t)=>{for(let i=0;i<t;i++)p.update(s,d,1/100,32)}
 assert.equal(keyName({code:'KeyD',key:'Process'}),'d')
 assert.equal(keyName({code:'KeyD',key:'D'}),'d')
-for(const old of [false,true]){
- const d=geography(old)
+for(const campus of ['yanyuan','new','200']){
+ const d=geography(campus),old=d.isOld
  const initial=()=>({mode:'explore',x:d.start[0],z:d.start[1],yaw:d.start[2],alt:eye,flying:false})
  for(const flying of [false,true])for(const yaw of [0,Math.PI/2,-Math.PI/4,Math.PI,4.2,d.start[2]]){
    const player=motion(),s={...initial(),flying,yaw,alt:flying?60:eye},start={...s}
@@ -75,7 +97,7 @@ for(const old of [false,true]){
    player.down(s,'a',100);tick(player,s,d,10);player.up('a')
    close(s.x,start.x);close(s.z,start.z)
  }
- assert.equal(d.entrances.length,old?2:4)
+ assert.equal(d.entrances.length,d.isMain?6:old?2:4)
  for(const gate of d.entrances){
    const [x,z]=gate.pos(0,gate.approach)
    const walker={...initial(),x,z,yaw:gate.yaw}

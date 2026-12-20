@@ -48,7 +48,15 @@ export function sky(scene,data){
  const stratus=new T.BufferGeometry()
  stratus.setAttribute('position',new T.Float32BufferAttribute(rain,3))
  const drops=new T.LineSegments(stratus,new T.LineBasicMaterial({color:0xe2f1ff,transparent:true,opacity:.37}))
- scene.add(drops)
+ const flakes=new T.BufferGeometry()
+ flakes.setAttribute('position',new T.Float32BufferAttribute(rain.filter((_,i)=>i%6<3),3))
+ const flake=document.createElement('canvas')
+ flake.width=flake.height=32
+ const ctx=flake.getContext('2d'),fade=ctx.createRadialGradient(16,16,0,16,16,16)
+ fade.addColorStop(0,'#fff');fade.addColorStop(.45,'#fffffff4');fade.addColorStop(1,'#ffffff00')
+ ctx.fillStyle=fade;ctx.fillRect(0,0,32,32)
+ const snow=new T.Points(flakes,new T.PointsMaterial({map:new T.CanvasTexture(flake),size:.138,color:0xfafcff,transparent:true,opacity:.9,depthWrite:false}))
+ scene.add(drops,snow)
  function set(solar,weather,model){
    const alt=solar.up,sunset=clamp(1-Math.abs(alt)*3.9,0,1)
    const day=clamp((alt+.115)*6.6,0,1),mist=weather!=='clear'
@@ -68,6 +76,7 @@ export function sky(scene,data){
    model.materials.forEach(mat=>mat.emissive.set(0xffc77b).multiplyScalar((1-day)*.88))
    model.lamps.emissive.set(0xffc37c).multiplyScalar(1-day)
    drops.visible=weather==='rain'
+   snow.visible=weather==='snow'
  }
  function update(camera,t){
    sky.position.copy(camera.position)
@@ -77,6 +86,22 @@ export function sky(scene,data){
      mesh.visible=mesh.material.opacity>0
    }
    drops.position.copy(camera.position)
+   if(snow.visible){
+     snow.position.copy(camera.position)
+     const a=flakes.attributes.position
+     // Keep flakes in world space as the camera moves, recycling each
+     // particle when it leaves the box around the viewer.
+     const wrap=v=>v-54*Math.floor(v/54+.5)
+     const {x,y,z}=camera.position
+     for(let i=0;i<a.count;i++){
+       const drift=t*.78+rain[i*6+1]
+       const dx=rain[i*6]+t*.52+.56*Math.sin(drift)-x
+       const dy=rain[i*6+1]-t*(1.3+i%9*.12)-y
+       const dz=rain[i*6+2]+.38*Math.cos(drift)-z
+       a.setXYZ(i,wrap(dx),wrap(dy),wrap(dz))
+     }
+     a.needsUpdate=true
+   }
    if(drops.visible){
     const a=stratus.attributes.position
     for(let i=0;i<a.count;i+=2){
