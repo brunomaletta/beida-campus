@@ -256,7 +256,7 @@ The last column links 221 outlines to [Kun Qian’s PKU-3D](https://sldyns.githu
 
 ## Xinyanyuan
 
-54 outlines, 3 with recorded heights and 18 with recorded floor counts.
+54 outlines, 4 with recorded heights and 19 with recorded floor counts.
 
 | Building | Floors | Height (m) | Sections | Sources |
 | --- | ---: | ---: | ---: | --- |
@@ -280,21 +280,21 @@ The last column links 221 outlines to [Kun Qian’s PKU-3D](https://sldyns.githu
 | [Residence 2 · 学生公寓2号楼](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065595&hour=9.3&season=Autumn) | 6 | 19.7\* | – | [Map](https://www.openstreetmap.org/way/1013065595) |
 | [Residence 1 · 学生公寓1号楼](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065596&hour=9.3&season=Autumn) | 6 | 19.7\* | – | [Map](https://www.openstreetmap.org/way/1013065596) |
 | [Residence 3 · 学生公寓3号楼](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065597&hour=9.3&season=Autumn) | 6 | 19.7\* | – | [Map](https://www.openstreetmap.org/way/1013065597) |
-| [Residence 6 · 学生公寓6号楼](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065598&hour=9.3&season=Autumn) | 6 | 19.7\* | – | [Map](https://www.openstreetmap.org/way/1013065598) |
-| [Xinyuan Dining Hall · 馨园食堂](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065599&hour=9.3&season=Autumn) | 2 | 10.3\* | – | [Map](https://www.openstreetmap.org/way/1013065599) [Record](https://www.cpc.pku.edu.cn/info/1043/1077.htm) |
-| [Residence 5 · 学生公寓5号楼](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065600&hour=9.3&season=Autumn) | 6 | 19.7\* | – | [Map](https://www.openstreetmap.org/way/1013065600) |
-| [Residence 4 · 学生公寓4号楼](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065601&hour=9.3&season=Autumn) | 6 | 19.7\* | – | [Map](https://www.openstreetmap.org/way/1013065601) |
+| [Residence 6 · 学生公寓6号楼](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065598&hour=9.3&season=Autumn) | 6 | 19.7\* | – | [Map](https://www.openstreetmap.org/way/1013065598) [Record](https://jjgcb.pku.edu.cn/sylm/bmdt/1059jjgcb130722.htm) |
+| [Xinyuan Dining Hall · 馨园食堂](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065599&hour=9.3&season=Autumn) | 2 | 10.3\* | – | [Map](https://www.openstreetmap.org/way/1013065599) [Record](https://www.cpc.pku.edu.cn/info/1043/1077.htm) [PKU site plan and photographs](https://jjgcb.pku.edu.cn/sylm/bmdt/1059jjgcb130722.htm) |
+| [Residence 5 · 学生公寓5号楼](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065600&hour=9.3&season=Autumn) | 6 | 19.7\* | – | [Map](https://www.openstreetmap.org/way/1013065600) [Record](https://jjgcb.pku.edu.cn/sylm/bmdt/1059jjgcb130722.htm) |
+| [Residence 4 · 学生公寓4号楼](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065601&hour=9.3&season=Autumn) | 6 | 19.7\* | – | [Map](https://www.openstreetmap.org/way/1013065601) [Record](https://jjgcb.pku.edu.cn/sylm/bmdt/1059jjgcb130722.htm) |
 | [Building 25](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065602&hour=9.3&season=Autumn) | 6\* | 24.9\* | – | [Map](https://www.openstreetmap.org/way/1013065602) |
 | [Building 26](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065603&hour=9.3&season=Autumn) | 6 | 19.7\* | – | [Map](https://www.openstreetmap.org/way/1013065603) |
 | [Biomedical Engineering · 医工交叉平台](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065604&hour=9.3&season=Autumn) | 6 | 45 | – | [Map](https://www.openstreetmap.org/way/1013065604) |
-| [Teaching Hall · 公共教学楼](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065605&hour=9.3&season=Autumn) | 2 | 11.9\* | – | [Map](https://www.openstreetmap.org/way/1013065605) |
+| [Teaching Hall · 公共教学楼](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065605&hour=9.3&season=Autumn) | 2 | 11.9\* | – | [Map](https://www.openstreetmap.org/way/1013065605) [Record](https://www.cpc.pku.edu.cn/info/1042/1076.htm) [PKU site plan and photographs](https://jjgcb.pku.edu.cn/sylm/bmdt/1059jjgcb130722.htm) |
 | [Library · 北京大学新燕园校区图书馆](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065606&hour=9.3&season=Autumn) | 7, locally 9 | 34.7 | – | [Map](https://www.openstreetmap.org/way/1013065606) [Record](https://jjgcb.pku.edu.cn/docs/20240627180112952216.pdf) |
 | [Building 30](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065610&hour=9.3&season=Autumn) | 4\* | 16.8\* | – | [Map](https://www.openstreetmap.org/way/1013065610) |
 | [Building 31](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065611&hour=9.3&season=Autumn) | 4\* | 16.8\* | – | [Map](https://www.openstreetmap.org/way/1013065611) |
 | [Building 32](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065612&hour=9.3&season=Autumn) | 4\* | 13.4\* | – | [Map](https://www.openstreetmap.org/way/1013065612) |
 | [Xinde Hall · 信德楼](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065614&hour=9.3&season=Autumn) | 3\* | 12.8\* | – | [Map](https://www.openstreetmap.org/way/1013065614) |
 | [Building 34](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065615&hour=9.3&season=Autumn) | 5\* | 20.9\* | – | [Map](https://www.openstreetmap.org/way/1013065615) |
-| [Computer Science · 计算机学院](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065616&hour=9.3&season=Autumn) | 5\* | 20.9\* | – | [Map](https://www.openstreetmap.org/way/1013065616) |
+| [Computer Science · 计算机学院](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065616&hour=9.3&season=Autumn) | 5 | 22.8 | – | [Map](https://www.openstreetmap.org/way/1013065616) [Record](https://jjgcb.pku.edu.cn/docs/20201026132428982509.pdf) [PKU site plan and photographs](https://jjgcb.pku.edu.cn/sylm/bmdt/1059jjgcb130722.htm) |
 | [Building 36](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065618&hour=9.3&season=Autumn) | 4\* | 16.8\* | – | [Map](https://www.openstreetmap.org/way/1013065618) |
 | [Building 37](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065619&hour=9.3&season=Autumn) | 4\* | 16.8\* | – | [Map](https://www.openstreetmap.org/way/1013065619) |
 | [Building 38](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065625&hour=9.3&season=Autumn) | 2\* | 8.8\* | – | [Map](https://www.openstreetmap.org/way/1013065625) |
@@ -304,24 +304,24 @@ The last column links 221 outlines to [Kun Qian’s PKU-3D](https://sldyns.githu
 | [Computer Science Annex · 计算机学院](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065629&hour=9.3&season=Autumn) | 4\* | 16.8\* | – | [Map](https://www.openstreetmap.org/way/1013065629) |
 | [National History Center · 国史研究中心](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065630&hour=9.3&season=Autumn) | 4\* | 16.8\* | – | [Map](https://www.openstreetmap.org/way/1013065630) |
 | [Building 44](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065631&hour=9.3&season=Autumn) | 4\* | 16.8\* | – | [Map](https://www.openstreetmap.org/way/1013065631) |
-| [Building 45](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065632&hour=9.3&season=Autumn) | 5\* | 20.9\* | – | [Map](https://www.openstreetmap.org/way/1013065632) |
+| [Building 45](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065632&hour=9.3&season=Autumn) | 5\* | 22.8\* | – | [Map](https://www.openstreetmap.org/way/1013065632) [Estimate basis](https://jjgcb.pku.edu.cn/docs/20201026132428982509.pdf) |
 | [Building 46](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065638&hour=9.3&season=Autumn) | 4\* | 16.8\* | – | [Map](https://www.openstreetmap.org/way/1013065638) |
 | [Building 47](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065639&hour=9.3&season=Autumn) | 4\* | 16.8\* | – | [Map](https://www.openstreetmap.org/way/1013065639) |
 | [Building 48](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065640&hour=9.3&season=Autumn) | 3\* | 12.8\* | – | [Map](https://www.openstreetmap.org/way/1013065640) |
-| [Materials Science · 材料科学与工程学院](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065643&hour=9.3&season=Autumn) | 5\* | 20.9\* | – | [Map](https://www.openstreetmap.org/way/1013065643) |
+| [Materials Science · 材料科学与工程学院](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065643&hour=9.3&season=Autumn) | 5\* | 27.7\* | – | [Map](https://www.openstreetmap.org/way/1013065643) [Estimate basis](https://ggzyfw.beijing.gov.cn/jyxxggjtbyqs/20230609/4100787.html) [Matching floor area](https://www.coopaa.com/project-1522302.html) |
 | [Jiande Sports Center · 文体活动中心（健德楼）](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065647&hour=9.3&season=Autumn) | 5 | 20.4 | – | [Map](https://www.openstreetmap.org/way/1013065647) [Record](https://jjgcb.pku.edu.cn/docs/2026-03/969debff9eda40b5a292fd3cfbf45fef.pdf) |
-| [Building 51](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065656&hour=9.3&season=Autumn) | 5\* | 20.9\* | – | [Map](https://www.openstreetmap.org/way/1013065656) |
+| [Building 51](https://brunomaletta.github.io/beida-campus/?campus=new&building=1013065656&hour=9.3&season=Autumn) | 5\* | 22.8\* | – | [Map](https://www.openstreetmap.org/way/1013065656) [Estimate basis](https://jjgcb.pku.edu.cn/docs/20201026132428982509.pdf) |
 | [Academic Exchange Center · 学术交流中心](https://brunomaletta.github.io/beida-campus/?campus=new&building=20002404&hour=9.3&season=Autumn) | 5\* | 20.9\* | – | [Map](https://www.openstreetmap.org/relation/20002404) |
 | [Administration · 行政楼](https://brunomaletta.github.io/beida-campus/?campus=new&building=20006198&hour=9.3&season=Autumn) | 4\* | 16.8\* | – | [Map](https://www.openstreetmap.org/relation/20006198) |
 | [International Auditorium · 国际报告厅](https://brunomaletta.github.io/beida-campus/?campus=new&building=20006199&hour=9.3&season=Autumn) | 3\* | 17.4\* | – | [Map](https://www.openstreetmap.org/relation/20006199) |
 
 ## Changping No. 200
 
-25 outlines, 0 with recorded heights and 0 with recorded floor counts.
+25 outlines, 1 with recorded heights and 1 with recorded floor counts.
 
 | Building | Floors | Height (m) | Sections | Sources |
 | --- | ---: | ---: | ---: | --- |
-| [Residence 1 · 学生宿舍（1号楼）](https://brunomaletta.github.io/beida-campus/?campus=200&building=629215832&hour=9.3&season=Autumn) | 4\* | 13.4\* | – | [Map](https://www.openstreetmap.org/way/629215832) |
+| [Residence 1 · 学生宿舍（1号楼）](https://brunomaletta.github.io/beida-campus/?campus=200&building=629215832&hour=9.3&season=Autumn) | 5 | 19.3 | – | [Map](https://www.openstreetmap.org/way/629215832) [Record](https://ggzyfw.beijing.gov.cn/jyxxgcjszbjh/20261106/5777714.html) |
 | [Residence 2 · 学生宿舍（2号楼）](https://brunomaletta.github.io/beida-campus/?campus=200&building=629215833&hour=9.3&season=Autumn) | 4\* | 13.4\* | – | [Map](https://www.openstreetmap.org/way/629215833) |
 | [Residence 3 · 学生宿舍（3号楼）](https://brunomaletta.github.io/beida-campus/?campus=200&building=629215834&hour=9.3&season=Autumn) | 4\* | 13.4\* | – | [Map](https://www.openstreetmap.org/way/629215834) |
 | [Residence 4 · 学生宿舍（4号楼）](https://brunomaletta.github.io/beida-campus/?campus=200&building=629215835&hour=9.3&season=Autumn) | 4\* | 13.4\* | – | [Map](https://www.openstreetmap.org/way/629215835) |

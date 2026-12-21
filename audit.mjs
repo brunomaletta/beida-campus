@@ -29,7 +29,9 @@ for(const campus of ['yanyuan','new','200']){
    const record=records[b.id]
    const url=site+'?campus='+campus+'&building='+b.id+'&hour=9.3&season=Autumn'
    const links=['[Map]('+osm+(b.relation?'relation/':'way/')+b.id+')']
-   if(record)links.push('[Record]('+record.url+')')
+   if(record)links.push('['+(record.inferred?'Estimate basis':'Record')+']('+record.url+')')
+   if(record?.photos)links.push('[PKU site plan and photographs]('+record.photos+')')
+   if(record?.match)links.push('[Matching floor area]('+record.match+')')
    if(record?.levelUrl)links.push('[Floors]('+record.levelUrl+')')
    if(b.boya)links.push('[Photographs](https://www.pku.org.cn/info/1210/5036.htm)')
    if(b.yanyuanLibrary)links.push('[East wing](https://www.chinaasc.org.cn/news/127792.html)')

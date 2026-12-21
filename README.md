@@ -5,16 +5,16 @@ Explore three sites in Beijing in one browser viewer.
 | Campus | Area | Mapped buildings | Recorded floors | Recorded heights |
 | --- | --- | ---: | ---: | ---: |
 | [Yanyuan · 燕园](https://brunomaletta.github.io/beida-campus/?campus=yanyuan) | Haidian, main campus | 237 | 199 | 67 |
-| [Xinyanyuan · 新燕园](https://brunomaletta.github.io/beida-campus/?campus=new) | Machikou, Changping | 54 | 18 | 3 |
-| [Changping No. 200 · 昌平校区](https://brunomaletta.github.io/beida-campus/?campus=200) | Shisanling, Changping | 25 | 0 | 0 |
+| [Xinyanyuan · 新燕园](https://brunomaletta.github.io/beida-campus/?campus=new) | Machikou, Changping | 54 | 19 | 4 |
+| [Changping No. 200 · 昌平校区](https://brunomaletta.github.io/beida-campus/?campus=200) | Shisanling, Changping | 25 | 1 | 1 |
 
 [Walk up to Yanyuan Library](https://brunomaletta.github.io/beida-campus/?campus=yanyuan&place=library&season=Autumn&hour=9.3) or [inspect its roof and wings](https://brunomaletta.github.io/beida-campus/?campus=yanyuan&building=3249649&season=Autumn&hour=9.3). The [building register](BUILDINGS.md) opens all 316 buildings individually and marks estimates. Counts include dimensions recorded for individual sections and in published project documents.
 
-Start at [Yanyuan’s West Gate](https://brunomaletta.github.io/beida-campus/?campus=yanyuan&gate=west) or [Xinyanyuan’s South Gate](https://brunomaletta.github.io/beida-campus/?campus=new&gate=south).
+Yanyuan and Xinyanyuan open on foot at the East Gate, facing into campus. No. 200 has north and south gates and keeps its central walking start. Saved views and direct links to buildings, landmarks and gates take precedence. You can also start at [Yanyuan’s West Gate](https://brunomaletta.github.io/beida-campus/?campus=yanyuan&gate=west) or [Xinyanyuan’s South Gate](https://brunomaletta.github.io/beida-campus/?campus=new&gate=south).
 
 ## Controls
 
-Choose a campus at the upper left, then press **2** or select **Explore**. Start on foot and double-tap **Space** to fly. Walk and flight use the same controls. Click the scene to look around with the mouse. Escape releases the cursor. You can also drag without capturing the mouse.
+Choose a campus at the upper left. In **Explore**, double-tap **Space** to fly. Walk and flight use the same controls. Click the scene to look around with the mouse. Escape releases the cursor. You can also drag without capturing the mouse.
 
 | Action | Desktop |
 | --- | --- |
@@ -36,6 +36,8 @@ Choose a campus at the upper left, then press **2** or select **Explore**. Start
 Hold **R** to move faster while walking or flying. Avoid Ctrl+W, which closes the browser tab.
 
 On touchscreens, drag with one finger, pan with two fingers, and pinch to zoom. In Explore, use the joystick to move, drag to look, and double-tap the up arrow to fly. Hold the up or down arrow to change altitude. The flight button also switches between walking and flying.
+
+Press **M** for the [Yanyuan map](https://brunomaletta.github.io/beida-campus/?campus=yanyuan&view=map) or [Xinyanyuan map](https://brunomaletta.github.io/beida-campus/?campus=new&view=map). Press **M** again to return. The map starts at campus scale near the starting position. Farther along a walk, it centers on your position. Drag to pan and scroll or pinch for more detail. Streets use their mapped local names. Place labels follow the language setting. The north arrow and scale bar stay fixed as the view changes. The full map redraws vector geometry at each zoom. The small locator uses a cached image.
 
 Select a building in Orbit or Map for detail views and **Walk here**. Search accepts Chinese and English. Open the clock to change the sun, season or weather. View settings include label language, graphics quality, shadows, speed, the mini map, full screen and a shareable link. If motion feels slow, try **Light** graphics.
 
@@ -63,7 +65,7 @@ This is an independent visualization for exploration. It should not be used for 
 
 The Yanyuan dataset includes 112 mapped sections on 34 outlines. The model keeps separate walls, roof heights and courtyards where specified. For example, the library combines a 20 m base with six overlapping upper sections. The east entrance has a custom façade and walkable steps. The pitch, ornament and window details are visual reconstructions. The west wing is less detailed.
 
-The [register](BUILDINGS.md) distinguishes published or mapped values from estimates. Recorded dimensions are not a survey. Mapped heights may conflict with construction notices or have changed since publication. The model uses the highest section for each building. Missing heights are estimated from the floor count, building use and roof type. In particular, the No. 200 map extract lacks heights and floor counts. A roof shape alone does not determine ridge direction, eave depth or exact slope. Most buildings use repeated window patterns. Where a mapped footpath ends on a straight wall at a shared map vertex, the viewer infers a possible doorway. These details are illustrative and do not indicate real entrances or public access. Small features, gate designs, materials, planting and lighting are approximations. A few unnamed buildings have numbered display names. The map may omit buildings, reflect a different use or show a site under construction. The skyline uses angular profiles from three distance bands. Local elevations are smoothed and leveled near the lake. The outlying scenery is illustrative.
+The [register](BUILDINGS.md) distinguishes published or mapped values from estimates. Recorded dimensions are not a survey. Mapped heights may conflict with construction notices or have changed since publication. The model uses the highest section for each building. Missing heights are estimated from the floor count, building use and roof type. The No. 200 map extract lacks heights and floor counts. A separate project notice supplies the figures for Residence 1. A roof shape alone does not determine ridge direction, eave depth or exact slope. Most buildings use repeated window patterns. Where a mapped footpath ends on a straight wall at a shared map vertex, the viewer infers a possible doorway. These details are illustrative and do not indicate real entrances or public access. Small features, gate designs, materials, planting and lighting are approximations. A few unnamed buildings have numbered display names. The map may omit buildings, reflect a different use or show a site under construction. The skyline uses angular profiles from three distance bands. Local elevations are smoothed and leveled near the lake. The outlying scenery is illustrative.
 
 ### Comparing Yanyuan buildings
 
@@ -95,6 +97,9 @@ The [exterior profiles](src/yanyuan-buildings.js) adjust roofs, materials, windo
 - **Yannan Garden** uses [PKU’s house descriptions](https://fdcb.pku.edu.cn/yyww/wwxx/6b647accaf9a47c789793d785785200c.htm) for the two-storey houses at 51–54, 60 and 61, and the single-storey house at 62. Some houses lack distinct map outlines. The register describes a recessed plan at No. 62 but the map shows a rectangle. The model retains the mapped outline pending a dimensioned plan.
 - **Lee Shau Kee Humanities Center** has [three above-ground floors across the project](https://jjgcb.pku.edu.cn/gcjs/jgxmly/42040.htm). The [entrance hall](https://sldyns.github.io/PKU-3D/?view=campus&place=312) and [south hall](https://sldyns.github.io/PKU-3D/?view=campus&place=397) appear single-storey. The [central court](https://sldyns.github.io/PKU-3D/?view=campus&place=311) uses two visible storeys. These counts are estimates. The [roof profiles](https://m.thepaper.cn/newsDetail_forward_3147193) are simplified.
 - **Xinyanyuan** uses PKU notices for its [library](https://jjgcb.pku.edu.cn/docs/20240627180112952216.pdf) and [Jiande Sports Center](https://jjgcb.pku.edu.cn/docs/2026-03/969debff9eda40b5a292fd3cfbf45fef.pdf). The library has seven above-ground floors with nine in part. The model shows the 34.7 m overall envelope and seven main levels. The location of the extra levels remains unverified. [Xinyuan Dining Hall](https://www.cpc.pku.edu.cn/info/1043/1077.htm) has two dining levels. The entrance orientation and height are estimated.
+- **Xinyanyuan’s East Gate, Computer Science, Teaching Hall, Xinyuan Dining Hall and Residences 4–6** follow [PKU’s September 2021 photographs and site plan](https://jjgcb.pku.edu.cn/sylm/bmdt/1059jjgcb130722.htm). The plan identifies Computer Science as Teaching Building 2. The [design notice](https://jjgcb.pku.edu.cn/docs/20201026132428982509.pdf) gives five floors and 22.8 m. The two similarly shaped blocks south of it use that height as an estimate. The gate’s stone pillars and steelwork, the dining hall skylight and the projecting window screens on the residences are visual approximations.
+- **Materials Science** uses an estimated 27.7 m and five floors. The [Materials project listing](https://www.coopaa.com/project-1522302.html) and [Beijing’s Teaching Building 6 notice](https://ggzyfw.beijing.gov.cn/jyxxggjtbyqs/20230609/4100787.html) both specify 13,186.98 m² at Machikou. The identity is inferred from this match. The figures are excluded from recorded totals.
+- **Changping No. 200, Residence 1** uses the [Beijing renovation notice](https://ggzyfw.beijing.gov.cn/jyxxgcjszbjh/20261106/5777714.html) for five above-ground floors and 19.3 m. The notice separately lists four Xinyanyuan dormitories. Their numbers have no verified match in the map extract.
 
 ## Sources and credits
 

@@ -174,3 +174,13 @@ input[type=checkbox]{width:18px;height:18px;cursor:pointer}
 #now{width:100%;background:#efe8de;border-radius:10px;padding:10px 8px;color:var(--red);font-size:13px;margin-bottom:8px}
 #now.live{background:#e1eee6;color:#24604d}
 #now.live:before{content:'';width:7px;height:7px;border-radius:50%;background:#348368}
+.map #veil,.map .pin:before,.map .pin:after,.map .pin:not(.major) i{display:none}
+.map .pin{transition:none;transform:translate(-50%,-50%);font-size:12px;font-weight:800;padding:2px 4px;border:0;gap:4px}
+.map .pin:not(:hover):not(.active){background:none;box-shadow:none;color:#3d423d;text-shadow:0 0 4px #fff,0 0 2px #fff;paint-order:stroke fill;-webkit-text-stroke:3px #fffefa}
+.map .pin.major{padding:4px 8px 4px 6px}
+.map .pin.major:not(:hover):not(.active){background:#fffefaeb;color:#4a332d;box-shadow:0 1px 4px #50391e36,0 0 0 1px #7157421c;text-shadow:none;-webkit-text-stroke:0}
+.map .pin i svg{width:15px;height:15px}
+@media(max-width:760px){
+ .map .pin{font-size:11px}
+ #poi:not([hidden])~#dock #guide{display:none}
+}

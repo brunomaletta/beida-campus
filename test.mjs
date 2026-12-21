@@ -26,10 +26,25 @@ assert.ok(at(summer,12).up>at(winter,12).up)
 console.log('Beijing time, midnight, sunlight and season changes passed')
 
 
+const mapBundle=await build({entryPoints:['src/campus-map.js'],bundle:true,write:false,format:'esm'})
+const {mapFrame,mapScale,scaleBar}=await import('data:text/javascript;base64,'+Buffer.from(mapBundle.outputFiles[0].contents).toString('base64'))
 const module = await build({entryPoints:['src/geography.js'],bundle:true,write:false,format:'esm'})
 const { geography,inside } = await import('data:text/javascript;base64,'+Buffer.from(module.outputFiles[0].contents).toString('base64'))
 for (const campus of ['yanyuan','new','200']) {
  const d=geography(campus),old=d.isOld
+ const frame=mapFrame(d.edge)
+ for(const [w,h] of [[390,844],[1280,720],[1920,1080],[850,390]]){
+   const scale=mapScale(frame,w,h)
+   assert.ok(scale>0)
+   for(const [x,z] of [...d.edge,d.start]){
+     assert.ok(Math.abs(x-frame.x)*scale<w/2-12)
+     assert.ok(Math.abs(z-frame.z)*scale+(w>760?18:0)<h/2-12)
+   }
+   for(const zoom of [.65,1,2.6,14]){
+     const s=zoom*scale,length=scaleBar(s,w)*s
+     assert.ok(length>=Math.min(116,w*.22)/2.51&&length<=Math.min(116,w*.22)+.001)
+   }
+ }
  assert.equal(d.buildings.length,d.isMain?237:old?25:54)
  assert.equal(d.buildings.filter(b=>b.levels).length,d.isMain?191:old?0:15)
  const building=id=>d.buildings.find(b=>b.id===id)
@@ -150,6 +165,15 @@ for (const campus of ['yanyuan','new','200']) {
    assert.equal(d.blocked(152,-104),true,'Boya Tower is solid')
    assert.equal(d.blocked(-30,106),false,'Library courtyard is open')
  }else if(!old){
+   const cs=building(1013065616)
+   assert.equal(cs.height,22.8)
+   assert.equal(cs.floors,5)
+   assert.ok(cs.measured&&cs.levelSource&&cs.base.piers)
+   assert.equal(building(1013065643).height,27.7)
+   for(const id of [1013065643,1013065632,1013065656]){
+     assert.ok(!building(id).measured&&!building(id).levelSource)
+   }
+   for(const id of [1013065601,1013065600,1013065598])assert.ok(building(id).base.screens)
    assert.equal(building(1013065606).height,34.7)
    assert.equal(building(1013065606).floors,7)
    assert.equal(building(1013065599).floors,2)
@@ -160,7 +184,13 @@ for (const campus of ['yanyuan','new','200']) {
    assert.ok(!d.blocked(-238,-204),'Zhixing Bridge can be crossed')
    assert.ok(!d.blocked(-43,192),'Island is land')
    assert.ok(d.blocked(107,-151),'Library blocks walking')
- }else assert.ok(d.blocked(67,-200),'Swimming pool is water')
+ }else{
+   const residence=building(629215832)
+   assert.equal(residence.height,19.3)
+   assert.equal(residence.floors,5)
+   assert.ok(residence.dorm&&residence.measured&&residence.levelSource)
+   assert.ok(d.blocked(67,-200),'Swimming pool is water')
+ }
  d.freeze(true)
  if(old)assert.ok(d.blocked(67,-200),'Pool stays off limits in winter')
  else{
@@ -178,7 +208,7 @@ for (const campus of ['yanyuan','new','200']) {
  console.log('Campus geometry and collision tests passed for '+d.name)
 }
 
-import { motion, eye, keyName } from './src/movement.js'
+import { motion, eye, keyName, campusView } from './src/movement.js'
 import { PerspectiveCamera, Vector3 } from 'three'
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} == ${b}`)
 const tick=(p,s,d,t)=>{for(let i=0;i<t;i++)p.update(s,d,1/100,32)}
@@ -186,7 +216,22 @@ assert.equal(keyName({code:'KeyD',key:'Process'}),'d')
 assert.equal(keyName({code:'KeyD',key:'D'}),'d')
 for(const campus of ['yanyuan','new','200']){
  const d=geography(campus),old=d.isOld
- const initial=()=>({mode:'explore',x:d.start[0],z:d.start[1],yaw:d.start[2],alt:eye,flying:false})
+ const overview={mode:'orbit',dist:650,zoom:1}
+ const initial=()=>campusView(d,overview)
+ assert.equal(initial().mode,'explore')
+ assert.equal(initial().flying,false)
+ assert.equal(initial().alt,eye)
+ assert.deepEqual(initial(),campusView(d,overview,new URLSearchParams('hour=9&season=Spring')))
+ for(const q of ['view=orbit','view=map','building='+d.buildings[0].id])
+   assert.equal(campusView(d,overview,new URLSearchParams(q)),overview)
+ if(!old){
+   const gate=d.entrances.find(g=>g.key==='east-gate'),start=initial()
+   assert.deepEqual([start.x,start.z],gate.pos(0,gate.approach))
+   close(start.yaw,gate.yaw)
+   motion().move(start,d,0,gate.approach+12)
+   const [x,z]=gate.pos(0,-12)
+   close(start.x,x);close(start.z,z)
+ }else assert.deepEqual([initial().x,initial().z],[142,53])
  for(const flying of [false,true])for(const yaw of [0,Math.PI/2,-Math.PI/4,Math.PI,4.2,d.start[2]]){
    const player=motion(),s={...initial(),flying,yaw,alt:flying?60:eye},start={...s}
    const cam=new PerspectiveCamera()

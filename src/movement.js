@@ -1,6 +1,15 @@
 // The first-person camera and movement share a heading. Zero points north,
 // positive yaw turns clockwise. World X is east and Z is south.
 export const eye=1.68
+export function onFoot([x,z,yaw,pitch=-.035]){
+ return {mode:'explore',x,z,yaw,pitch,alt:eye,vy:0,lastFloor:0,sneak:false,flying:false}
+}
+export function campusView(data,overview,query){
+ const mode=query?.get('view')
+ const building=query?.get('building')
+ if(mode==='orbit'||mode==='map'||(mode==null&&building&&data.buildings.some(b=>String(b.id)===building)))return overview
+ return {...overview,...onFoot(data.start)}
+}
 export const forward=(yaw)=>[Math.sin(yaw),-Math.cos(yaw)]
 export const right=(yaw)=>[Math.cos(yaw),Math.sin(yaw)]
 const tapWindow=330

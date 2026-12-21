@@ -126,11 +126,11 @@ function batch(scene,geo,mat,shadows=true){
  }
  return {add,done}
 }
-function paintLabel(scene,name,x,y,z,width,angle){
+function paintLabel(scene,name,x,y,z,width,angle,background='#973d2b',ink='#fff1cb'){
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=80
  const g=canvas.getContext('2d')
- g.fillStyle='#973d2b';g.fillRect(0,0,512,80)
- g.font='bold 42px sans-serif';g.fillStyle='#fff1cb';g.textAlign='center';g.textBaseline='middle'
+ g.fillStyle=background;g.fillRect(0,0,512,80)
+ g.font='bold 42px sans-serif';g.fillStyle=ink;g.textAlign='center';g.textBaseline='middle'
  g.fillText(name,256,41,476)
  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
  const sign=new T.Mesh(new T.PlaneGeometry(width,width*.156),new T.MeshLambertMaterial({map:tex}))
@@ -189,7 +189,7 @@ export function model(d,scene){
  }
  function structure(b,volume){
    const p=volume.poly,isLib=b.yanyuanLibrary
-   const highHall=d.isNew&&[27,28,51].includes(b.number)
+   const highHall=d.isNew&&[28,51].includes(b.number)
    const arena=volume.roof==='arena'
    const traditional=volume.roof&&!['flat','glass','arch','canopy'].includes(volume.roof)&&!arena
    const hue=volume.wallColor||b.wallColor
@@ -253,6 +253,27 @@ export function model(d,scene){
        if(!flared)box(mx,h+.18,mz,len+.4,.32,traditional?2.24:.41,traditional?roof:0xe2d7be,a)
        if(!volume.min)box(mx,(b.datum+bottom)/2+.4,mz,len+.12,b.datum-bottom+.84,.41,0xa29887,a)
        if(floors>1&&(style===0||style===4||style===2))box(mx,h-floor*.97,mz,len+.2,.33,.58,0xeee6d6,a)
+       // The Machikou renovation photos show tall projecting masonry
+       // fins on Computer Science and the white lecture hall. Align them
+       // with the window bays so they do not cut across the glass.
+       if(volume.piers&&len>9){
+         const white=volume.facade==='light',tint=white?0xe3e6e6:0xa2a2a5
+         for(let j=0;j<=tiles;j++){
+           const t=j*len/tiles
+           box(x+co*t+nx*.31,h-wallHeight*.5,z+si*t+nz*.31,white?.49:.73,wallHeight,.85,tint,a)
+         }
+         box(mx+nx*.43,h-.19,mz+nz*.43,len+.92,.62,1.16,0xe5e5e2,a)
+       }
+       if(volume.screens&&len>20&&Math.abs(nz)>.8){
+         for(let j=1;j<tiles;j+=3){
+           const t=j*len/tiles,px=x+co*t,pz=z+si*t
+           box(px+nx*.15,h-wallHeight*.5,pz+nz*.15,1.58,wallHeight,.53,0x54575e,a)
+           for(let k=1;k<floors;k++){
+             box(px+nx*.61,h-k*floor+.5,pz+nz*.61,1.85,1.02,1.16,0x424650,a)
+             box(px+nx*1.18,h-k*floor+1,pz+nz*1.18,1.9,.075,.13,0x8d9598,a)
+           }
+         }
+       }
        if(volume.facade==='glass'){
          const bays=Math.ceil(len/1.65)
          for(let k=0;k<bays;k++){
@@ -332,11 +353,24 @@ export function model(d,scene){
    if(b.yanyuanLibrary)eastLibrary(b,scene,box,light.add,targets)
  }
  if(d.isNew){
-   // Xinyuan Dining Hall. The campus guide shows stacked dining rooms,
-   // pale vertical sunshades above a broad glazed entry and a deep canopy.
+   // Computer Science has a pale two-storey stone entrance surround.
+   const cs=d.buildings.find(b=>b.id===1013065616)
+   for(const side of [-1,1]){
+     box(326+side*5.5,cs.datum+4.35,-32.3,1.32,8.7,2.55,0xe5e5e5)
+     box(326+side*4.3,cs.datum+4,-32.8,.36,8,1.81,0xc4c7c9)
+   }
+   box(326,cs.datum+8.56,-32.3,12.32,1.23,2.56,0xf2f1ee)
+   box(326,cs.datum+3.84,-32.14,8.4,7.67,.58,0x365363)
+   for(let j=-3;j<=3;j++)box(326+1.35*j,cs.datum+3.84,-31.81,.09,7.7,.13,0x929599)
+   box(326,cs.datum+3.96,-31.35,9.25,.28,2.5,0xc4c7c9)
+   // Xinyuan Dining Hall. PKU describes an atrium with a new skylight.
+   // Its exact dimensions and the glass corner spans are estimates.
    const hall=d.buildings.find(b=>b.id===1013065599)
    const base=hall.datum,x=hall.center[0],z=-261.43
-   const stone=0xe1ded7,glass=0x374951
+   const stone=0xd5d5d2,glass=0x374951
+   box(x,hall.top+.16,-291,18,.35,15,0x7695a4)
+   for(let j=-4;j<=4;j++)box(x+j*2.2,hall.top+.4,-291,.19,.15,15,0xd3d6d6)
+   for(let j=-3;j<=3;j++)box(x,hall.top+.4,-291+j*2.48,18,.17,.19,0xd3d6d6)
    box(x,base+5.06,z,54.4,10.16,.45,stone)
    box(x,base+7.31,z+.28,52,4.04,.29,glass)
    for(let j=-16;j<=16;j++){
@@ -349,7 +383,26 @@ export function model(d,scene){
    box(x,base+4.73,z+1.6,54.4,.69,3.75,stone)
    box(x,base+4.56,z+3.2,22,.46,6.77,0x757774)
    box(x,base+4.89,z+3.2,22.4,.22,6.94,stone)
-   paintLabel(scene,'馨园食堂',x,base+5.45,z+6.73,7.75,0)
+   // Glazing wraps around the south corners under a projecting roof.
+   for(const sign of [-1,1]){
+     const u=x+sign*21.1
+     box(u,base+5.12,z+1.21,10.7,9.31,.32,glass)
+     box(x+sign*27.55,base+5.12,z-4.65,.4,9.35,11.74,glass)
+     for(let k=0;k<8;k++){
+       box(u+1.48*(k-3.5),base+5.12,z+1.42,.11,9.3,.16,0x849496)
+       box(x+sign*27.79,base+5.12,z-1.56*k,.16,9.3,.11,0x849496)
+     }
+     box(u,base+9.92,z+1.2,12.6,.81,3.5,stone)
+     box(x+sign*27.55,base+9.92,z-4.2,3.5,.81,14.3,stone)
+   }
+   for(const side of [-1,1]){
+     const u=x+side*3.2
+     box(u,base+1.6,z+.9,4.9,3.3,.21,0x2e454e)
+     for(let j=-2;j<=2;j++)box(u+j*1.2,base+1.6,z+1.06,.09,3.3,.11,0xa9b4b3)
+     for(const y of [.1,2.63,3.23])box(u,base+y,z+1.06,4.9,.11,.12,0xb4bdbc)
+     for(const j of [-1,1])box(u+j*.14,base+1.31,z+1.22,.045,.91,.07,0xd5dada)
+   }
+   paintLabel(scene,'馨园食堂  |  Xinyuan Dining Hall',x,base+5.11,z+6.73,8.52,0,'#d6d5d0','#252d36')
    // Portico on the south-facing concave side of the library.
    const y=d.ground(107,-133),h=d.buildings[28].top
    box(107,y+4,-136,24,8,2.6,0x375166)

@@ -188,26 +188,3 @@ export function makeGround(d,scene){
  rim.position.y=-29;scene.add(rim)
  return {plane,mat,winter,rim}
 }
-
-export function baseMap(d){
- const c=document.createElement('canvas'),g=c.getContext('2d')
- c.width=c.height=1600;g.translate(800,800);g.scale(1600/d.size,1600/d.size)
- g.fillStyle='#e9e8de';g.fillRect(-d.size/2,-d.size/2,d.size,d.size)
- g.lineJoin=g.lineCap='round'
- area(g,[d.edge],'#e1e8d4','#b7bba8',2)
- const colors={forest:'#b8d3b1',water:'#86c9de',grass:'#cae1a5',parking:'#d6d5cd',soccer:'#9cc08c',track:'#df9e87',running:'#df9e87',swimming_pool:'#91cfde',garden:'#adcd9d'}
- for(const s of d.surfaces)area(g,s.poly,colors[s.kind]||'#8bb9a9')
- for(const r of d.roads)line(g,r.path,r.width+1,'#fffefa')
- for(const b of d.buildings)for(const p of b.rings)area(g,p===b.poly?[p,...b.courts||[]]:[p],b.dorm?'#c3afa2':'#bb8e79','#a67d6c',1.4)
- for(const gate of d.entrances){
-   const [x,z]=gate.center
-   g.save();g.translate(x,z);g.rotate(gate.yaw)
-   g.fillStyle='#973e31'
-   for(const sign of [-1,1]){
-     g.fillRect(sign*gate.span-3,-4,6,8)
-     g.fillRect(sign*(gate.span+gate.side/2)-gate.side/2,-1.4,gate.side,2.8)
-   }
-   g.restore()
- }
- return c
-}
