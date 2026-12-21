@@ -1,3 +1,4 @@
+import {compound} from './compounds.js'
 // Dimensions in metres. A building outline may describe only the podium.
 // Keep the base, wall and peak heights separate for stepped roofs.
 function section(raw,defaults){
@@ -11,6 +12,8 @@ function section(raw,defaults){
 }
 export function architecture(b,defaults){
  const base=section(b,defaults)
+ const group=compound(base)
+ if(group)return {...group,highest:group.solids[0],base,parts:[]}
  const parts=(b.parts||[]).map(p=>section({facade:b.facade,curved:b.curved,...p},{...defaults,levels:p.levels||(
    p.height?Math.max(1,Math.round((p.height-(p.rise||0)-(p.minHeight||0))/defaults.story)):defaults.levels)}))
  const basePolys=b.rest||[{poly:b.poly,courts:b.courts}]

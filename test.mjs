@@ -1,4 +1,4 @@
-import {roofGeometry} from './src/roofs.js'
+import {roofGeometry,flatRoof} from './src/roofs.js'
 import {roofFrame} from './src/architecture.js'
 import { build } from 'esbuild'
 import assert from 'node:assert/strict'
@@ -75,17 +75,18 @@ for (const campus of ['yanyuan','new','200']) {
      for(const ring of [v.poly,...v.courts||[]]){
        assert.ok(ring.length>=3&&ring.flat().every(Number.isFinite),b.name)
      }
-     if(!v.rise)continue
      const frame=roofFrame(v.poly)
      assert.ok(frame.w>=frame.d&&frame.d>0,b.name)
-     const roof=roofGeometry(v,v.wall,b.yanyuanLibrary)
-     if(!roof)continue // Nonrectangular roofs are handled by the footprint triangulator.
-     for(const key of ['position','normal','color']){
+     const roof=v.rise?roofGeometry(v,v.wall,b.yanyuanLibrary):flatRoof(v,v.wall,0x888888)
+     assert.ok(roof.attributes.position.count>=3,b.name)
+     const fields=['position','normal','color']
+     if(!v.rise||!['canopy','arch','glass','arena'].includes(v.roof))fields.push('uv')
+     for(const key of fields){
        assert.ok(roof.attributes[key].array.every(Number.isFinite),b.name)
        assert.equal(roof.attributes[key].count,roof.attributes.position.count,b.name)
      }
      roof.computeBoundingBox()
-     assert.ok(Math.abs(roof.boundingBox.max.y-v.height)<.01,b.name)
+     assert.ok(Math.abs(roof.boundingBox.max.y-v.height-(v.rise?0:.35))<.01,b.name)
      roof.dispose()
    }
    for(const poly of b.rings){
@@ -139,6 +140,26 @@ for (const campus of ['yanyuan','new','200']) {
      assert.equal(hall.base.wall,9.6)
      assert.equal(hall.measured,false)
    }
+   const courts=d.buildings.filter(b=>b.entry)
+   assert.equal(courts.length,6)
+   for(const hall of courts){
+     assert.deepEqual(hall.solids.map(s=>s.levels),[2,1,1])
+     assert.ok(hall.solids.every(s=>s.roof==='gabled'&&s.facade==='court'))
+     const {pos,local}=hall.entry
+     assert.ok(d.ceiling(...pos(0,0))>eye)
+     for(const w of [-5,-1.7,1.7,5])assert.ok(d.blocked(...pos(w,0)),hall.name+' solid walls and posts')
+     const [x,z]=hall.walk
+     const walker={mode:'explore',x,z,yaw:hall.yaw,alt:eye,vy:0,flying:false}
+     motion().move(walker,d,0,14)
+     const [w,r]=local(walker.x,walker.z)
+     assert.ok(r< -8.99&&Math.abs(w)<.01,hall.name+' walk straight through gate')
+     const door=hall.doors[0]
+     assert.ok(Math.abs(local(door.x,door.z)[0])<.01,hall.name+' entry lined up with path')
+   }
+   assert.deepEqual(building(240832216).solids.map(v=>v.roof),['hipped','hipped'])
+   assert.equal(building(1086578218).base.roof,'hipped-and-gabled')
+   assert.equal(building(1086578218).floors,2)
+   assert.equal(building(240832226).solids.length,3)
    const library=building(3249649)
    assert.equal(library.parts.length,6)
    assert.equal(library.base.height,20)
@@ -338,7 +359,31 @@ close(towerMesh.boundingBox.max.y,tower.datum+37)
 for(const key of ['position','normal','color','uv'])assert.ok(towerMesh.attributes[key].array.every(Number.isFinite))
 const mat=new MeshBasicMaterial({side:DoubleSide})
 const roofs=library.parts.filter(p=>p.rise).map(p=>new Mesh(roofGeometry(p,library.datum+p.wall,true),mat))
-assert.ok(roofs.reduce((n,m)=>n+m.geometry.attributes.position.count/3,0)<10000)
+const roofTriangles=roofs.reduce((n,{geometry:g})=>n+(g.index?.count??g.attributes.position.count)/3,0)
+assert.ok(roofTriangles<=3500)
+console.log('Library roof triangles',roofTriangles)
+
+// The projected slopes must cover the footprint exactly once. Check that
+// a vertical ray passes through the courtyard and the re-entrant corner.
+for(const [poly,courts,area,opening] of [
+ [[[0,0],[20,0],[20,6],[8,6],[8,16],[0,16]],[],200,[14,12]],
+ [[[0,0],[20,0],[20,16],[0,16]],[[[6,6],[6,10],[14,10],[14,6]]],288,[10,8]]
+]){
+ const geo=roofGeometry({poly,courts,roof:'hipped',rise:5},10)
+ const p=geo.attributes.position
+ let sum=0
+ for(let i=0;i<p.count;i+=3){
+   const [a,b,c]=[0,1,2].map(k=>new Vector3().fromBufferAttribute(p,i+k))
+   sum+=Math.abs(b.sub(a).cross(c.sub(a)).y)/2
+ }
+ assert.ok(Math.abs(sum-area)<.001)
+ const mesh=new Mesh(geo,mat),[x,z]=opening
+ const ray=new Raycaster(new Vector3(x,24,z),new Vector3(0,-1,0))
+ assert.equal(ray.intersectObject(mesh).length,0)
+ ray.ray.origin.set(1,24,2)
+ assert.ok(ray.intersectObject(mesh).length)
+ geo.dispose()
+}
 const gate=new Mesh(new BoxGeometry(18,7,2),new MeshBasicMaterial())
 gate.position.set(84,4,122);gate.rotation.y=1.35
 const targets=[...roofs,new Mesh(towerMesh,mat),gate]

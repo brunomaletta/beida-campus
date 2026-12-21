@@ -11,7 +11,17 @@ const teaching='https://jjgcb.pku.edu.cn/docs/20201026132428982509.pdf'
 // The two comparable C-shaped buildings south of Computer Science share
 // the same proportions. Neither has a confirmed number in the map.
 const similarHall={height:22.8,inferred:true,url:teaching,source:'Estimated from similar teaching halls'}
+const jingyuan={levels:2,roof:'gabled',wallColor:'#dfd5c3',
+ url:'https://www.pku.org.cn/info/1210/5437.htm'}
+const typology='https://m.thepaper.cn/newsDetail_forward_3147193'
 export const records={
+ 272364819:jingyuan,272364820:jingyuan,272364821:jingyuan,
+ 272364822:jingyuan,272364823:jingyuan,272364824:jingyuan,
+ 240832216:{levels:2,roof:'hipped',rise:8,source:'Mapped outer height',url:'https://news.pku.edu.cn/info/2901/817231.htm'},
+ 1086578218:{levels:2,roof:'hipped-and-gabled',url:'https://news.pku.edu.cn/info/2901/817231.htm'},
+ 240832226:{roof:'hipped-and-gabled',url:'https://pkunews.pku.edu.cn/info/3021/1296441.htm'},
+ 226702307:{roof:'hipped',url:typology},240832218:{roof:'hipped',url:typology},
+ 445012604:{roof:'hipped-and-gabled',url:typology},
  629215832:{height:19.3,levels:5,source:'Beijing project notice',url:'https://ggzyfw.beijing.gov.cn/jyxxgcjszbjh/20261106/5777714.html'},
  1013065601:residence,1013065600:residence,1013065598:residence,
  1013065605:{url:'https://www.cpc.pku.edu.cn/info/1042/1076.htm',photos:machikou,facade:'light',wallColor:'#e0e3df',roofColor:'#d8d9d6',piers:true},

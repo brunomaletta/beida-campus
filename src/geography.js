@@ -1,3 +1,4 @@
+import {entryHeight} from './compounds.js'
 import {exterior} from './yanyuan-buildings.js'
 import {comparison} from './comparison.js'
 import {records,courtyards} from './records.js'
@@ -55,7 +56,7 @@ export function geography(campus){
    const story=b.id===1013065599?4.8:high?5.6:dorm?3.18:isOld?3.65:isMain&&pitched?3.5:4.05
    const xinyanLibrary=isNew&&b.id===1013065606
    const yanyuanLibrary=isMain&&b.id===3249649
-   const {solids,parts,highest,base}=architecture(spec,{levels:floors,story})
+   const {solids,parts,highest,base,entry}=architecture(spec,{levels:floors,story})
    const rings=[b.poly,...b.annex], pts=rings.flat()
    const radius=Math.max(...pts.map(p=>distance(p,b.center)))
    const datum=Math.max(...pts.map(p=>ground(...p)))
@@ -77,7 +78,7 @@ export function geography(campus){
    const fallback='Building '+(i+1)
    const name=review?.label?review.label+' · '+(i+1):spec.name||fallback
    const alias=name!==b.name?[b.name,fallback].filter(Boolean).join(' '):''
-   return {...b,alias,zh:spec.zh,posts:base.open?supportsFor(base):null,doors,yaw,key:'b'+i,number:i,name,floors:stories,levelSource:aboveGround>0&&!record?.complex&&!record?.inferred&&!review?.levels,height,reviewed:!!(review&&(review.roof||review.height||review.levels||review.facade||review.curved)),measured:!!knownHeight&&!record?.inferred,source,solids,parts,base,datum,supportAt,xinyanLibrary,yanyuanLibrary,rings,top,radius,dorm,icon:dorm?'bed':b.name==='Library'?'book':b.name.includes('Dining')?'food':'building'}
+   return {...b,entry,alias,zh:spec.zh,posts:base.open?supportsFor(base):null,doors,yaw,key:'b'+i,number:i,name,floors:stories,levelSource:aboveGround>0&&!record?.complex&&!record?.inferred&&!review?.levels,height,reviewed:!!(review&&(review.roof||review.height||review.levels||review.facade||review.curved)),measured:!!knownHeight&&!record?.inferred,source,solids,parts,base,datum,supportAt,xinyanLibrary,yanyuanLibrary,rings,top,radius,dorm,icon:dorm?'bed':b.name==='Library'?'book':b.name.includes('Dining')?'food':'building'}
  })
  const sports=(key,name,zh,x,z,icon,radius)=>({key,name,zh,center:[x,z],top:ground(x,z)+1,icon,radius})
  const entrances=gates(campus,ground)
@@ -89,7 +90,17 @@ export function geography(campus){
    dining.walk=[31,-241,.14]
  }
  if(isMain){
+   for(const b of buildings)if(b.entry){
+     b.yaw=b.entry.angle+Math.PI
+     b.walk=[...b.entry.pos(0,5),-.1]
+     b.focus=b.entry.pos(0,-22)
+   }
    for(const b of [...buildings,...entrances])b.comparisons=comparison(b)
+   for(const id of [240832216,1086578218]){
+     const block=buildings.find(b=>b.id===id)
+     block.yaw=Math.PI/2
+     block.complex=240832216
+   }
    buildings.find(b=>b.id===33457546).yaw=-Math.PI/2
    const tower=buildings.find(b=>b.id===240825562)
    tower.alias='Boya Pagoda 博雅塔'
@@ -126,8 +137,13 @@ export function geography(campus){
  const waters=d.surfaces.filter(s=>['water','swimming_pool'].includes(s.kind))
  const bridges=d.roads.filter(r=>r.bridge)
  let frozen=false
+ const courts=buildings.filter(b=>b.entry)
  const open=buildings.filter(b=>b.posts)
  function ceiling(x,z){
+   for(const b of courts){
+     const [w,r]=b.entry.local(x,z)
+     if(Math.abs(w)<2.38&&Math.abs(r)<1.34)return b.datum-ground(x,z)+2.74
+   }
    for(const b of open)if(inside(x,z,b.poly))return b.datum-ground(x,z)+b.base.wall-.56
    return Infinity
  }
@@ -141,6 +157,10 @@ export function geography(campus){
    let floor=isMain?plazaHeight(x,z):0
    for(const b of buildings){
     if(Math.abs(b.center[0]-x)>b.radius+1||Math.abs(b.center[1]-z)>b.radius+1)continue
+    if(b.entry){
+      const height=entryHeight(b.entry,x,z,feet+ground(x,z)-b.datum)
+      if(height)floor=Math.max(floor,b.datum-ground(x,z)+height)
+    }
     if(b.posts&&feet<b.datum-ground(x,z)+b.base.wall-.56){
       if(b.posts.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+.32))floor=Math.max(floor,b.top-ground(x,z))
       continue

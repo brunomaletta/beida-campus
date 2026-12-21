@@ -2,40 +2,15 @@ import {roofFrame} from './architecture.js'
 import {localInstances} from './instances.js'
 import {surface,closest,sceneIndex} from './sight.js'
 import {eastLibrary,inPlaza} from './library.js'
-import {roofGeometry,tileCourses} from './roofs.js'
+import {roofGeometry,flatRoof} from './roofs.js'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {ceramicTiles,terraceMap,skylight} from './roof-materials.js'
 import {winterTrees,snowCoating} from './winter.js'
 import {boyaGeometry} from './boya.js'
 import {gatesModel} from './gates.js'
 import * as T from 'three'
-import {seeded,clamp,distance,inside,along,nearLine} from './geography.js'
+import {seeded,distance,inside,along} from './geography.js'
 import {makeGround} from './ground.js'
-
-// Subdivide each roof triangle and slope the tiles away from the nearest
-// exterior or courtyard wall. This also works on L- and U-shaped halls.
-function pitchedRoof(geo,rings,rise){
- const xy=geo.attributes.position,idx=geo.index.array,vertices=[]
- function emit([x,z]){
-   let dist=Infinity
-   for(const ring of rings)for(let i=0;i<ring.length;i++)
-    dist=Math.min(dist,nearLine(x,z,ring[i],ring[(i+1)%ring.length]))
-   vertices.push(x,z,-dist)
- }
- function divide(a,b,c,n){
-   if(n===0){emit(a);emit(b);emit(c);return}
-   const mid=(p,q)=>[(p[0]+q[0])*.5,(p[1]+q[1])*.5]
-   const u=mid(a,b),v=mid(b,c),w=mid(c,a)
-   divide(a,u,w,n-1);divide(b,v,u,n-1);divide(c,w,v,n-1);divide(u,v,w,n-1)
- }
- const p=i=>[xy.getX(i),xy.getY(i)]
- for(let i=0;i<idx.length;i+=3)divide(p(idx[i]),p(idx[i+1]),p(idx[i+2]),3)
- let peak=0
- for(let i=2;i<vertices.length;i+=3)peak=Math.max(peak,-vertices[i])
- for(let i=2;i<vertices.length;i+=3)vertices[i]=rise*vertices[i]/(peak||1)
- const result=new T.BufferGeometry()
- result.setAttribute('position',new T.Float32BufferAttribute(vertices,3));result.computeVertexNormals()
- geo.dispose()
- return result
-}
 
 function facade(style,hue){
  const c=document.createElement('canvas'),g=c.getContext('2d')
@@ -52,7 +27,8 @@ function facade(style,hue){
   ['#e9e4d6','#cec8b8','#883a2a','#324b52'],
   ['#ced8d6','#e7edec','#e2edeb','#799ba1'],
   ['#d7cfbf','#e7e2d9','#f4f0e5','#45616c'],
-  ['#c2b4a6','#d9ccae','#d8ac63','#41566c']
+  ['#c2b4a6','#d9ccae','#d8ac63','#41566c'],
+  ['#e5decd','#dbd1bb','#792a21','#445563']
  ][style]
  g.fillStyle=hue||stone;g.fillRect(0,0,1024,512)
  const rand=seeded(344)
@@ -67,7 +43,7 @@ function facade(style,hue){
   g.fillStyle=band;g.fillRect(0,y,1024,style===0?31:16)
   g.fillStyle='#44271342';g.fillRect(0,y+12,1024,9)
   for(let i=0;i<8;i++){
-   let x=i*128,w=style===7?124:style===4?112:style===0?100:80
+   let x=i*128,w=style===10?106:style===7?124:style===4?112:style===0?100:80
    x+=(128-w)/2
    let h=style===7?244:style===4?190:style>=5?171:143,v=y+(style===7?5:style===4?32:style>=5?39:56)
    g.fillStyle='#4e443d75';g.fillRect(x-5,v-4,w+10,h+12)
@@ -89,6 +65,14 @@ function facade(style,hue){
    }
    g.fillStyle=frame;g.fillRect(x,v+h*.29,w,4);g.fillRect(x+w/2-1,v,3,h)
    g.fillStyle=band;g.fillRect(x-5,v+h+3,w+10,6)
+   if(style===10){
+     g.fillStyle='#70291e'
+     for(let k=1;k<8;k++)g.fillRect(x+w*k/8-1,v,2.3,h)
+     for(let k=1;k<9;k++)g.fillRect(x,v+h*k/9,w,2.6)
+     g.fillRect(x-5,v+h-18,w+10,21)
+     g.fillRect(x-5,v-7,w+10,8)
+     g.fillRect(x-5,v,5,h);g.fillRect(x+w,v,5,h)
+   }
    if(style===5||style===6){
      g.fillStyle=frame
      for(const r of [.25,.75])g.fillRect(x+w*r-1.5,v,3,h)
@@ -167,14 +151,21 @@ export function model(d,scene){
    })
  }
  const tileMat=snowCoating(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),winter)
- const courses=d.isMain?snowCoating(new T.MeshLambertMaterial({map:tileCourses(),vertexColors:true,side:T.DoubleSide}),winter):null
- const roofMat=new Map()
+ const courses=d.isMain?snowCoating(ceramicTiles(),winter):null
+ const glazing=d.isMain?snowCoating(skylight(),winter):null
+ const terrace=snowCoating(new T.MeshLambertMaterial({map:terraceMap(),vertexColors:true,side:T.DoubleSide}),winter)
+ // Submit roofs and walls of matching wings in one draw per finish. Keep
+ // each roof's own triangles for floor heights and the picking index.
+ const batches=new Map()
  function addSurface(geo,mat,b){
    const mesh=new T.Mesh(geo,mat)
-   mesh.userData.place=b;targets.push(mesh);mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh)
+   mesh.userData.place=b;targets.push(mesh)
+   if(!batches.has(b))batches.set(b,new Map())
+   const finishes=batches.get(b)
+   if(!finishes.has(mat))finishes.set(mat,[])
+   finishes.get(mat).push(mesh)
    return mesh
  }
- const down=new T.Ray(new T.Vector3(),new T.Vector3(0,-1,0))
  function roofSurface(mesh,volume,b){
    const root=surface(mesh)
    let x0,z0,last
@@ -193,7 +184,7 @@ export function model(d,scene){
    const arena=volume.roof==='arena'
    const traditional=volume.roof&&!['flat','glass','arch','canopy'].includes(volume.roof)&&!arena
    const hue=volume.wallColor||b.wallColor
-   const treatment={brick:5,light:4,apartment:8,warm:9,colonnade:6,gallery:5,glass:7,red:3}[volume.facade]
+   const treatment={brick:5,light:4,apartment:8,warm:9,colonnade:6,gallery:5,glass:7,red:3,court:10}[volume.facade]
    const style=treatment??(arena?4:hue==='grey'?2:hue==='#fff0b8'?0:hue?3:isLib?0:d.isOld?(b.name==='Library'?0:3):
      b.dorm?(d.isNew?0:1):traditional?(b.center[1]<40?3:2):highHall?0:b.kind==='office'?4:0)
    const h=b.datum+volume.wall,rise=volume.rise
@@ -203,16 +194,8 @@ export function model(d,scene){
    const color=volume.roofColor||b.roofColor
    const roof=color?new T.Color(color).getHex():traditional?0x545b60:d.isOld?0x874431:0xaaa9a1
    if(rise>0){
-     let cap=roofGeometry(volume,h,isLib),mesh
-     if(cap)mesh=addSurface(cap,cap.attributes.uv&&volume.roof!=='dome'&&courses?courses:tileMat,b)
-     else{
-       const plan=new T.Shape(p.map(q=>new T.Vector2(...q)))
-       plan.holes=(volume.courts||[]).map(r=>new T.Path(r.map(q=>new T.Vector2(...q))))
-       cap=pitchedRoof(new T.ShapeGeometry(plan),[p,...volume.courts||[]],rise)
-       cap.rotateX(Math.PI/2);cap.translate(0,h,0)
-       if(!roofMat.has(roof))roofMat.set(roof,snowCoating(new T.MeshLambertMaterial({color:roof,side:T.DoubleSide}),winter))
-       mesh=addSurface(cap,roofMat.get(roof),b)
-     }
+     const cap=roofGeometry(volume,h,isLib)
+     const mesh=addSurface(cap,volume.roof==='dome'?glazing:cap.attributes.uv?courses:tileMat,b)
      volume.surface=roofSurface(mesh,volume,b)
    }
    if(volume.open){
@@ -234,7 +217,7 @@ export function model(d,scene){
      return
    }
    if(wallHeight<=.01)return
-   const wall=[],uv=[],pts=p.map(([x,z])=>new T.Vector2(x,z))
+   const wall=[],uv=[]
    const courts=volume.courts||[]
    for(const ring of [p,...courts]){
      for(let i=0;i<ring.length;i++){
@@ -246,12 +229,30 @@ export function model(d,scene){
        const l=tiles/8,t=(h-bottom)/(floor*2)
        wall.push(x,bottom,z,x,h,z,u,h,v, x,bottom,z,u,h,v,u,bottom,v)
        uv.push(l,1-t,l,1,0,1, l,1-t,0,1,0,1-t)
-       // Flared eaves already have a fascia. Keep the flat parapet below
-       // the tiles on shallow slopes to avoid a band cutting through them.
-       const flared=volume.roof==='tiered'||volume.roof==='pyramidal'&&p.length===8
-       box(mx,h-(flared?.42:.12),mz,len+.3,.54,traditional?1.75:.67,traditional?0x732d23:0xf4ebd5,a)
-       if(!flared)box(mx,h+.18,mz,len+.4,.32,traditional?2.24:.41,traditional?roof:0xe2d7be,a)
-       if(!volume.min)box(mx,(b.datum+bottom)/2+.4,mz,len+.12,b.datum-bottom+.84,.41,0xa29887,a)
+       if(traditional){
+         // Keep beams under the tile drip line. A shallow shadow at the
+         // lintel and a second timber course keep the eaves legible on foot.
+         const lacquer=volume.facade==='gallery'||volume.facade==='colonnade'||b.entry
+         const slate=volume.roofColor==='grey'||lacquer
+         box(mx,h-.32,mz,len+.17,.4,.46,lacquer?0x7a3024:0x756459,a)
+         box(mx,h-.075,mz,len+.24,.19,.69,slate?0x50585d:roof,a)
+         if(lacquer&&len>4){
+           box(mx,h-.52,mz,len+.17,.11,.58,0x335c54,a)
+           box(mx,h-.61,mz,len+.13,.06,.52,0xc9985f,a)
+         }
+       }else if(rise){
+         box(mx,h+.085,mz,len+.16,.39,.29,0xc9c6bc,a)
+       }
+       if(b.entry){
+         box(mx,b.datum+.49,mz,len+.18,.98,.46,0xa19989,a)
+         if(len>7){
+           for(let j=0;j<=tiles;j+=2){
+             const off=len*j/tiles
+             box(x+off*co+nx*.1,h-wallHeight*.5,z+off*si+nz*.1,.17,wallHeight,.26,0x762d24,a)
+           }
+         }
+       }
+       if(!volume.min&&!b.entry)box(mx,(b.datum+bottom)/2+.4,mz,len+.12,b.datum-bottom+.84,.41,0xa29887,a)
        if(floors>1&&(style===0||style===4||style===2))box(mx,h-floor*.97,mz,len+.2,.33,.58,0xeee6d6,a)
        // The Machikou renovation photos show tall projecting masonry
        // fins on Computer Science and the white lecture hall. Align them
@@ -333,25 +334,55 @@ export function model(d,scene){
    geo.setAttribute('position',new T.Float32BufferAttribute(wall,3))
    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals()
    addSurface(geo,wallMaterial(style,hue||(b.dorm&&d.isNew?'#e0ded3':null)),b)
-   if(!rise){
-     const shape=new T.Shape(pts)
-     shape.holes=courts.map(ring=>new T.Path(ring.map(q=>new T.Vector2(...q))))
-     const capGeo=new T.ShapeGeometry(shape)
-     capGeo.rotateX(Math.PI/2);capGeo.translate(0,h,0)
-     if(!roofMat.has(roof))roofMat.set(roof,snowCoating(new T.MeshLambertMaterial({color:roof,side:T.DoubleSide}),winter))
-     addSurface(capGeo,roofMat.get(roof),b)
-   }
+   if(!rise)addSurface(flatRoof(volume,h,roof),terrace,b)
  }
  for(const b of d.buildings){
    if(b.boya){addSurface(boyaGeometry(b),courses,b);continue}
    for(const part of b.solids)structure(b,part)
-   if(b.posts)continue
+   if(b.entry){
+     const {pos,angle,sides,door}=b.entry
+     const part=(u,v,r,w,height,depth,color)=>{
+       const [x,z]=pos(u,r)
+       box(x,b.datum+v,z,w,height,depth,color,angle)
+     }
+     for(const dir of [-1,1]){
+       const len=sides[dir>0?1:0]-1.7,u=dir*(1.7+len*.5)
+       part(u,.71,0,len,1.88,.42,0xb7ac98)
+       part(u,1.7,0,len,.18,.6,0x555f61)
+       part(u,1.83,0,len,.09,.48,0x7b8485)
+       for(let j=0;j<=2;j++)part(dir*(1.7+len*j/2),.86,0,.38,2.03,.57,0xddd0b7)
+       part(dir*1.71,1.42,0,.42,3.06,.66,0x8b2f23)
+       part(dir*1.71,.22,0,.61,.45,.76,0x9e978c)
+       part(dir*1.71,2.69,0,.83,.28,.94,0x365f56)
+     }
+     part(0,2.92,0,4.21,.39,.62,0x802e24)
+     part(0,3.05,0,4.21,.15,2.04,0x653325)
+     part(0,2.97,0,4.24,.07,1.75,0xc7a261)
+     for(let j=-6;j<=6;j++)part(j*.32,2.93,0,.12,.095,1.96,0x752e23)
+     const poly=[pos(-2.05,1),pos(2.05,1),pos(2.05,-1),pos(-2.05,-1)]
+     addSurface(roofGeometry({poly,roof:'gabled',rise:1.04,facade:'gallery'},b.datum+3.06),courses,b)
+     // A glazed timber entrance faces into the court.
+     const r=door
+     part(0,1.94,r+.24,3.3,4,.53,0x76281f)
+     for(const dir of [-1,1]){
+       part(dir*.73,2.13,r+.54,1.27,2.17,.08,0x434949)
+       for(const q of [-1,0,1])part(dir*.73+q*.32,2.13,r+.6,.049,2.17,.08,0x8d3a29)
+       part(dir*.73,2.34,r+.59,1.27,.12,.1,0x8d3a29)
+     }
+   }
+   if(b.posts||b.entry)continue
    for(const door of b.doors){
      if(b.yanyuanLibrary&&inPlaza(door.x,door.z))continue
      doorFrame(box,b,d,door)
    }
    if(b.yanyuanLibrary)eastLibrary(b,scene,box,light.add,targets)
  }
+ for(const finishes of batches.values())for(const [material,meshes] of finishes){
+   const mesh=meshes.length===1?meshes[0]:new T.Mesh(mergeGeometries(meshes.map(m=>m.geometry)),material)
+   mesh.castShadow=mesh.receiveShadow=true
+   scene.add(mesh)
+ }
+ batches.clear()
  if(d.isNew){
    // Computer Science has a pale two-storey stone entrance surround.
    const cs=d.buildings.find(b=>b.id===1013065616)

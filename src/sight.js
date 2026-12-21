@@ -80,7 +80,9 @@ export function inspectionView(root,place,aspect,yaw,pitch){
    ray.origin.set(x-run*Math.sin(yaw),target.y+dist*Math.sin(pitch),z+run*Math.cos(yaw))
    ray.direction.subVectors(target,ray.origin).normalize()
    const hit=closest(root,ray,dist)
-   if(!hit||hit.object.userData.place===place||hit.distance>dist-.24*place.radius)break
+   const obstacle=hit?.object.userData.place
+   if(!hit||obstacle===place||hit.distance>dist-.24*place.radius)break
+   if(place.complex&&obstacle?.complex===place.complex)break
    pitch+=.085
  }
  return {x,z,dist,yaw,pitch,alt}

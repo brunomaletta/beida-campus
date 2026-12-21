@@ -29,7 +29,7 @@ function dispose(){
  if(!scene)return
  const items=new Set()
  scene.traverse(o=>{
-   for(const q of [o.geometry,o.material,o.material?.map,o.material?.emissiveMap,o.material?.userData.detail,o.material?.userData.mask,o.isInstancedMesh?o:null,o.shadow])if(q)items.add(q)
+   for(const q of [o.geometry,o.material,o.material?.map,o.material?.bumpMap,o.material?.emissiveMap,o.material?.userData.detail,o.material?.userData.mask,o.isInstancedMesh?o:null,o.shadow])if(q)items.add(q)
  })
  for(const m of items){
    m.dispose()
@@ -348,7 +348,10 @@ function pick(b){
    animateTo({x,z:z+lift/(scale()*zoom/state.zoom),zoom})
  }
  else if(state.mode==='explore')walkTo(b)
- else if(inspectable(b))animateTo(inspectionView(buildings.index,b,innerWidth/innerHeight,b.yaw,.5))
+ else if(inspectable(b)){
+   const yaw=b.entry||b.complex?b.yaw+.42:b.yaw
+   animateTo(inspectionView(buildings.index,b,innerWidth/innerHeight,yaw,b.entry?.59:.5))
+ }
  else{
    const dist=b.yanyuanLibrary?Math.max(100,145/camera.aspect):b.boya?Math.max(68,27/camera.aspect):b.gate?b.radius*2.25:lim(b.radius*2.65+48,85,360)
    animateTo({x,z,dist,pitch:b.yanyuanLibrary?.15:b.gate?.215:b.boya?.12:.57,alt:(b.height||0)*.42,yaw:b.yaw||0})
@@ -356,7 +359,7 @@ function pick(b){
  if(!picked)return
  $('poi').innerHTML='<button class="close" aria-label="Close place">'+ico('close')+'</button><small>'+data.name+'</small><h2>'+b.name+'</h2><span>'+b.zh+'</span>'+
  (b.gate?'<p>'+(b.node?'Mapped entrance':'Approximate location')+' · Modeled exterior</p>':'')+
- (b.rings?'<p>'+(b.boya?'13 tiers':b.xinyanLibrary?'7 floors, 9 in part':b.floors+(b.floors===1?' floor':' floors')+(b.levelSource?'':' (est.)'))+' · '+(b.measured?b.height+' m':'~'+Math.round(b.height*10)/10+' m')+'</p><p>'+b.source+(b.yanyuanLibrary?' · East & West buildings':b.boya?'':b.parts.length?' · '+b.parts.length+' mapped sections':' · Modeled exterior')+'</p>':'')+
+ (b.rings?'<p>'+(b.boya?'13 tiers':b.xinyanLibrary?'7 floors, 9 in part':b.entry?'2 floors, 1 in wings (est.)':b.floors+(b.floors===1?' floor':' floors')+(b.levelSource?'':' (est.)'))+' · '+(b.measured?b.height+' m':'~'+Math.round(b.height*10)/10+' m')+'</p><p>'+b.source+(b.yanyuanLibrary?' · East & West buildings':b.boya?'':b.id===240832216?' · 24 m center':b.parts.length?' · '+b.parts.length+' mapped sections':' · Modeled exterior')+'</p>':'')+
  compareLinks(b)+
  '<div class="tags"><button data-view="front">Front</button><button data-view="side">Side</button><button data-view="back">Back</button><button data-view="roof">Top</button></div>'+
  '<button class="primary">'+ico('walk')+'Walk here</button>'
@@ -370,7 +373,7 @@ function pick(b){
   const [cx,cz]=front?b.focus:b.center
   const yaw=(b.yaw||0)+(view==='side'?pi/2:view==='back'?pi:0)
   // Residence 5 sits just across the short forecourt from Xinyuan's doors.
-  const pitch=view==='roof'?1.567:view==='front'&&b.id===1013065599?.65:.17
+  const pitch=view==='roof'?1.567:view==='front'&&b.id===1013065599?.65:b.entry?.32:.17
   if(inspectable(b))animateTo(inspectionView(buildings.index,b,innerWidth/innerHeight,yaw,pitch))
   else animateTo({x:cx,z:cz,pitch,yaw,dist:front?Math.max(100,145/camera.aspect):b.boya&&view!=='roof'?Math.max(68,27/camera.aspect):b.gate?b.radius*2.05:b.radius*2.5+47,alt:(b.height||0)*.5})
   modesUI()
