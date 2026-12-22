@@ -156,6 +156,50 @@ for (const campus of ['yanyuan','new','200']) {
      const door=hall.doors[0]
      assert.ok(Math.abs(local(door.x,door.z)[0])<.01,hall.name+' entry lined up with path')
    }
+   // At a low gate, touching the underside must never select the roof
+   // as the floor. Check both directions because the ground slopes.
+   for(const hall of courts){
+     const {pos,local}=hall.entry,[x,z]=pos(0,0)
+     const ceiling=d.ceiling(x,z)
+     const start=()=>({mode:'explore',x,z,yaw:hall.yaw,alt:eye,vy:0,flying:false,lastFloor:0})
+     const advance=(controls,s,n)=>{
+       for(let i=0;i<n;i++)controls.update(s,d,1/90,32)
+     }
+     const s=start(),controls=motion()
+     controls.down(s,' ',0);controls.up(' ')
+     advance(controls,s,90)
+     assert.equal(s.alt,eye,hall.name+' jump returns to the path')
+     assert.equal(d.support(x,z,ceiling-eye),0,hall.name+' clear below the beam')
+     for(const key of ['w','s']){
+       const hover=start(),flight=motion()
+       flight.down(hover,' ',0);flight.up(' ')
+       advance(flight,hover,12)
+       flight.down(hover,' ',140)
+       advance(flight,hover,30)
+       assert.ok(hover.flying&&hover.alt<=ceiling,hall.name+' hover under the gate')
+       flight.down(hover,key,500)
+       advance(flight,hover,12)
+       const depth=local(hover.x,hover.z)[1]
+       assert.ok(depth*(key==='w'?-1:1)>3,hall.name+' fly out with '+key)
+       assert.ok(hover.alt>ceiling,'Ascend after clearing the gate')
+     }
+     const drop={...start(),alt:15}
+     advance(controls,drop,135)
+     assert.ok(drop.alt>ceiling+eye,hall.name+' land on the roof from above')
+     controls.down(drop,'w',2000)
+     advance(controls,drop,120)
+     assert.ok(local(drop.x,drop.z)[1]< -4&&drop.alt===eye,hall.name+' walk off the roof')
+     for(const [i,side] of hall.entry.sides.entries()){
+       const [x,z]=pos((i?1:-1)*(side+4),-4)
+       const roof=d.support(x,z)
+       const walker={...start(),x,z,alt:eye+roof,lastFloor:roof}
+       const walk=motion()
+       walk.down(walker,'s',0)
+       advance(walk,walker,190)
+       assert.ok(local(walker.x,walker.z)[1]>3&&walker.alt===eye,hall.name+' leave wing '+i)
+     }
+   }
+   console.log('Jingyuan gate jumps, bidirectional flight and roof landings passed')
    assert.deepEqual(building(240832216).solids.map(v=>v.roof),['hipped','hipped'])
    assert.equal(building(1086578218).base.roof,'hipped-and-gabled')
    assert.equal(building(1086578218).floors,2)

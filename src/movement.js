@@ -65,20 +65,22 @@ export function motion(){
   const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.45))
   // Sweep each axis separately so forward motion against a wall still allows strafing.
   function tryMove(x,z){
-    const floor=d.support(x,z,s.alt-eye)
-    const ceiling=d.ceiling?.(x,z)??Infinity
-    if(s.alt>ceiling&&s.alt-eye<ceiling)return
-    const onLand=Number.isFinite(floor)
-    if(!onLand&&(!s.flying||s.alt<eye+.25))return
-    if(onLand&&floor>s.alt-eye+.37)return
-    if(s.sneak&&s.alt-eye-floor>.52&&Math.abs(s.alt-eye-(s.lastFloor||0))<.1)return
     if(Math.abs(x)>d.size*.49||Math.abs(z)>d.size*.49)return
-    if(s.flying||s.alt>eye+(s.lastFloor||0)+.1){
-     s.alt+=d.ground(s.x,s.z)-d.ground(x,z)
-    }
+    // Compare both head and feet to the destination terrain. While flying
+    // along a level beam, even a small uphill step used to block the player.
+    const airborne=s.flying||s.alt>eye+(s.lastFloor||0)+.1
+    const alt=airborne?s.alt+(d.ground(s.x,s.z)-d.ground(x,z)):s.alt
+    const feet=alt-eye
+    const ceiling=d.ceiling?.(x,z)??Infinity
+    if(feet<ceiling&&alt>ceiling+1e-6)return
+    const floor=d.support(x,z,feet)
+    const onLand=Number.isFinite(floor)
+    if(!onLand&&(!s.flying||feet<.25))return
+    if(onLand&&floor>feet+.37)return
+    if(s.sneak&&feet-floor>.52&&Math.abs(s.alt-eye-(s.lastFloor||0))<.1)return
     s.x=x;s.z=z
     s.lastFloor=onLand?floor:0
-    s.alt=Math.max(s.alt,eye+s.lastFloor)
+    s.alt=Math.max(feet<ceiling?Math.min(alt,ceiling):alt,eye+s.lastFloor)
   }
   for(let i=0;i<n;i++){
    if(dx)tryMove(s.x+dx/n,s.z)

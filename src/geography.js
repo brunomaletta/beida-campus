@@ -1,4 +1,4 @@
-import {entryHeight} from './compounds.js'
+import {entryProfile} from './compounds.js'
 import {exterior} from './yanyuan-buildings.js'
 import {comparison} from './comparison.js'
 import {records,courtyards} from './records.js'
@@ -71,6 +71,11 @@ export function geography(campus){
     for(const volume of solids){
      if(inside(x,z,volume.poly)&&!volume.courts?.some(r=>inside(x,z,r)))peak=Math.max(peak,volume.surface?.(x,z)??volume.height)
     }
+    // Outside the wall, the collision margin belongs to the adjacent
+    // wing. Using the main hall's wall here traps walkers on lower roofs.
+    if(!peak&&entry)for(const v of solids){
+      if(along(x,z,v.poly,.56,true))peak=Math.max(peak,v.surface?.(x,z)??v.wall)
+    }
     return peak||base.wall
    }
    const doors=findDoors(b.poly)
@@ -141,8 +146,8 @@ export function geography(campus){
  const open=buildings.filter(b=>b.posts)
  function ceiling(x,z){
    for(const b of courts){
-     const [w,r]=b.entry.local(x,z)
-     if(Math.abs(w)<2.38&&Math.abs(r)<1.34)return b.datum-ground(x,z)+2.74
+     const gap=entryProfile(b.entry,x,z)?.clearance
+     if(gap)return b.datum-ground(x,z)+gap
    }
    for(const b of open)if(inside(x,z,b.poly))return b.datum-ground(x,z)+b.base.wall-.56
    return Infinity
@@ -158,8 +163,12 @@ export function geography(campus){
    for(const b of buildings){
     if(Math.abs(b.center[0]-x)>b.radius+1||Math.abs(b.center[1]-z)>b.radius+1)continue
     if(b.entry){
-      const height=entryHeight(b.entry,x,z,feet+ground(x,z)-b.datum)
-      if(height)floor=Math.max(floor,b.datum-ground(x,z)+height)
+      const section=entryProfile(b.entry,x,z)
+      if(section){
+        const offset=b.datum-ground(x,z)
+        if(!section.clearance||feet>=offset+section.clearance)
+          floor=Math.max(floor,offset+section.top)
+      }
     }
     if(b.posts&&feet<b.datum-ground(x,z)+b.base.wall-.56){
       if(b.posts.some(p=>Math.hypot(x-p.x,z-p.z)<p.r+.32))floor=Math.max(floor,b.top-ground(x,z))

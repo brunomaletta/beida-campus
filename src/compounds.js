@@ -63,11 +63,13 @@ export function compound(base){
  }
 }
 
-// Shared by the rendered stone walls and walking collision tests.
-export function entryHeight(entry,x,z,feet){
+// Each position has a single cross section. Only the open passage has
+// both an underside and a landing surface. Allow headroom below the beam.
+const passage={top:4.1,clearance:2.52},post={top:4.1},wall={top:1.83}
+export function entryProfile(entry,x,z){
  const [a,b]=entry.local(x,z),u=Math.abs(a),r=Math.abs(b)
- if(u>entry.sides[a>0?1:0]+.18||r>1.34)return 0
- if(u>2.38)return r<.44?1.83:0
- if(u>1.45&&u<2.08&&r<.61)return 4.1
- return feet>1?4.1:0
+ if(u>entry.sides[a>0?1:0]+.18||r>1.34)return null
+ if(u>2.38)return r<.44?wall:null
+ if(u>1.45&&r<(u<2.08?.61:.44))return post
+ return passage
 }
