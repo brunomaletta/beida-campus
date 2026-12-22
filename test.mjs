@@ -342,7 +342,7 @@ for(const campus of ['yanyuan','new','200']){
 }
 
 import {boyaGeometry,tiers} from './src/boya.js'
-import {sceneIndex,surface,closest,inspectionView} from './src/sight.js'
+import {sceneIndex,surface,closest,inspectionView,roofSurface} from './src/sight.js'
 import {BoxGeometry,DoubleSide,Mesh,MeshBasicMaterial,Raycaster} from 'three'
 
 // The structural envelope stays nearly vertical. The eaves tilt up at
@@ -358,7 +358,35 @@ towerMesh.computeBoundingBox()
 close(towerMesh.boundingBox.max.y,tower.datum+37)
 for(const key of ['position','normal','color','uv'])assert.ok(towerMesh.attributes[key].array.every(Number.isFinite))
 const mat=new MeshBasicMaterial({side:DoubleSide})
-const roofs=library.parts.filter(p=>p.rise).map(p=>new Mesh(roofGeometry(p,library.datum+p.wall,true),mat))
+const roofs=library.parts.filter(p=>p.rise).map(p=>{
+ const mesh=new Mesh(roofGeometry(p,library.datum+p.wall,true),mat)
+ p.surface=roofSurface(mesh,p,library)
+ return mesh
+})
+
+// Use the rendered roofs here. The simpler height fallback in the data-only
+// tests cannot catch a failure in the collision ray used by Explore.
+{
+ const x=20,z=125
+ const floor=campus.support(x,z)
+ assert.ok(Number.isFinite(floor)&&floor>28&&floor<42)
+ assert.equal(campus.support(x,z),floor,'Repeat lookup uses the same height')
+ const [a,b]=campus.clear(x,z)
+ assert.ok(!campus.blocked(a,b),'Find open ground from the library roof')
+ const controls=motion()
+ const player={mode:'explore',x:60,z,yaw:-Math.PI/2,alt:55,flying:true,vy:0,lastFloor:0}
+ controls.down(player,'w',0)
+ tick(controls,player,campus,125)
+ controls.up('w')
+ close(player.x,x)
+ controls.down(player,'f',1300)
+ tick(controls,player,campus,200)
+ close(player.alt,eye+floor)
+ controls.down(player,'w',3500)
+ tick(controls,player,campus,15)
+ assert.ok(player.x<x-.1,'Keep moving after landing')
+ console.log('Explore passed library flight, roof landing and continued movement')
+}
 const roofTriangles=roofs.reduce((n,{geometry:g})=>n+(g.index?.count??g.attributes.position.count)/3,0)
 assert.ok(roofTriangles<=3500)
 console.log('Library roof triangles',roofTriangles)

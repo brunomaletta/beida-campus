@@ -67,6 +67,22 @@ export function closest(root,ray,limit=Infinity){
  return object?{object,distance}:null
 }
 
+// Movement samples each roof before rendering combines the wings. Return
+// the roof elevation relative to the building foundation.
+export function roofSurface(mesh,volume,b){
+ const root=surface(mesh)
+ const down=new T.Ray(new T.Vector3(),new T.Vector3(0,-1,0))
+ let x0,z0,last
+ return (x,z)=>{
+   if(x===x0&&z===z0)return last
+   down.origin.set(x,b.top+2,z)
+   const hit=closest(root,down)
+   last=hit?down.origin.y-hit.distance-b.datum:volume.wall
+   x0=x;z0=z
+   return last
+ }
+}
+
 // Run only on selection or a preset change. In a tight courtyard a low
 // elevation can show the back of a neighbour instead of the requested hall.
 export function inspectionView(root,place,aspect,yaw,pitch){

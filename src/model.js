@@ -1,6 +1,6 @@
 import {roofFrame} from './architecture.js'
 import {localInstances} from './instances.js'
-import {surface,closest,sceneIndex} from './sight.js'
+import {roofSurface,sceneIndex} from './sight.js'
 import {eastLibrary,inPlaza} from './library.js'
 import {roofGeometry,flatRoof} from './roofs.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -165,18 +165,6 @@ export function model(d,scene){
    if(!finishes.has(mat))finishes.set(mat,[])
    finishes.get(mat).push(mesh)
    return mesh
- }
- function roofSurface(mesh,volume,b){
-   const root=surface(mesh)
-   let x0,z0,last
-   return (x,z)=>{
-     if(x===x0&&z===z0)return last
-     x0=x;z0=z
-     down.origin.set(x,b.top+2,z)
-     const hit=closest(root,down)
-     last=hit?down.origin.y-hit.distance-b.datum:volume.wall
-     return last
-   }
  }
  function structure(b,volume){
    const p=volume.poly,isLib=b.yanyuanLibrary
