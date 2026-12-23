@@ -23,6 +23,36 @@ export function architecture(b,defaults){
  return {solids,parts,highest,base}
 }
 
+// A large outline can include a taller wing mapped separately. On a shared
+// exterior edge, fit the lower facade below the start of the higher one.
+// Values are wall tops relative to each building's own foundation.
+export function facadeLimits(buildings){
+ const limits=new Map(),covered=new Map(),sections=[]
+ for(const b of buildings)for(const v of b.solids){
+   if(!b.boya&&!v.open&&v.wall>v.min+.01)sections.push({v,datum:b.datum,top:b.datum+v.wall})
+ }
+ sections.sort((a,b)=>b.top-a.top)
+ for(const {v,datum,top} of sections){
+   for(const ring of [v.poly,...v.courts||[]]){
+     // Normalize winding so courtyard walls match even in reverse order.
+     // Neighbouring buildings on opposite sides of a wall stay independent.
+     const area=ring.reduce((s,[x,z],i)=>s+x*ring[(i+1)%ring.length][1]-z*ring[(i+1)%ring.length][0],0)
+     const forward=(area>0)===(ring===v.poly)
+     for(let i=0;i<ring.length;i++){
+       const a=ring[i],b=ring[(i+1)%ring.length]
+       const key=forward?a+':'+b:b+':'+a
+       const ceiling=covered.get(key)??Infinity
+       if(ceiling<top){
+         if(!limits.has(ring))limits.set(ring,[])
+         limits.get(ring)[i]=Math.max(v.min,ceiling-datum)
+       }
+       covered.set(key,Math.min(ceiling,v.min?datum+v.min:-Infinity))
+     }
+   }
+ }
+ return limits
+}
+
 // The mapped long axis determines the ridge direction for rectangular roofs.
 export function roofFrame(poly){
  let best

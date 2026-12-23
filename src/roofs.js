@@ -348,20 +348,37 @@ function gymRoof(f,y,rise){
 
 // Build the terrace and its parapet together. The profile needs only its
 // visible faces, rather than three overlapping boxes for every wall.
-export function flatRoof(p,y,tint){
+export function flatRoof(p,y,tint,limits){
  const {quad,triangle,finish}=roofMesh({a:0,x:0,z:0},y,true)
- const rings=[p.poly,...p.courts||[]],points=rings.flat()
- const ring=pts=>pts.map(([x,z])=>new T.Vector2(x,z))
- const vertices=points.map(([x,z])=>[x,y,z])
- const uv=points.map(([x,z])=>[x/10,z/10])
+ const rings=[p.poly,...p.courts||[]]
+ const outlines=rings.map(r=>{
+   const pts=r.map(([x,z])=>new T.Vector2(x,z))
+   const shared=limits?.get(r)
+   if(!shared)return pts
+   // End hidden slabs just inside the wall so the edge cannot sparkle
+   // through the glass at a shallow angle. Leave the footprint intact.
+   const inset=(T.ShapeUtils.area(pts)>0)===(r===p.poly)?.03:-.03
+   shared.forEach((_,i)=>{
+     const j=(i+1)%r.length,[x,z]=r[i],[u,v]=r[j]
+     const normal=new T.Vector2(z-v,u-x).setLength(inset)
+     pts[i].add(normal);pts[j].add(normal)
+   })
+   return pts
+ })
+ const points=outlines.flat()
+ const vertices=points.map(p=>[p.x,y,p.y])
+ const uv=points.map(p=>[p.x/10,p.y/10])
  const surface=new T.Color(tint),trim=new T.Color(0xc9c6bc),stone=new T.Color(0xe3dfd4)
  const shadow=new T.Color(0x817c71)
- for(const [i,j,k] of T.ShapeUtils.triangulateShape(ring(p.poly),rings.slice(1).map(ring))){
+ for(const [i,j,k] of T.ShapeUtils.triangulateShape(outlines[0],outlines.slice(1))){
    triangle(vertices[i],vertices[j],vertices[k],surface,uv[i],uv[j],uv[k])
  }
  const profile=[[-.38,.02],[-.14,.02],[-.14,.28],[.2,.35],[.2,.255],[.14,.255],[.14,-.11],[0,-.11]]
  const colors=[shadow,trim,stone,stone,shadow,trim,shadow]
  for(const r of rings)for(let i=0;i<r.length;i++){
+   // The terrace continues inside the taller wing. Its parapet would
+   // otherwise project through the windows on the shared exterior.
+   if(limits?.get(r)?.[i]!==undefined)continue
    const [x,z]=r[i],[u,v]=r[(i+1)%r.length]
    const l=Math.hypot(u-x,v-z)
    if(l<.02)continue

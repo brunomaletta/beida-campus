@@ -1,4 +1,4 @@
-import {roofFrame} from './architecture.js'
+import {facadeLimits,roofFrame} from './architecture.js'
 import {localInstances} from './instances.js'
 import {roofSurface,sceneIndex} from './sight.js'
 import {eastLibrary,inPlaza} from './library.js'
@@ -17,6 +17,11 @@ function facade(style,hue){
  c.width=1024;c.height=512
  const lights=c.cloneNode(),mask=lights.getContext('2d',{willReadFrequently:true}),lit=seeded(7838+style*203)
  mask.fillStyle='#000';mask.fillRect(0,0,1024,512)
+ // Keep every frame and grille opaque when the room lights are on.
+ function trim(x,y,w,h){
+   g.fillRect(x,y,w,h)
+   mask.fillRect(x,y,w,h)
+ }
  const [stone,band,frame,glass]=[
   ['#e3d7bd','#f6eed7','#e1dbc6','#416177'],
   ['#c47b5e','#f4dec0','#fff5de','#37566a'],
@@ -61,27 +66,27 @@ function facade(style,hue){
      gradient.addColorStop(0,lit()<.5?'#ffefe2':'#ffe9bf')
      gradient.addColorStop(1,lit()<.5?'#84654a':'#bfad96')
      mask.fillStyle=gradient;mask.fillRect(x+2,v+4,w-4,h-2)
-     mask.fillStyle='#000';mask.fillRect(x,v+h*.29,w,4);mask.fillRect(x+w/2-1,v,3,h)
+     mask.fillStyle='#000'
    }
-   g.fillStyle=frame;g.fillRect(x,v+h*.29,w,4);g.fillRect(x+w/2-1,v,3,h)
+   g.fillStyle=frame;trim(x,v+h*.29,w,4);trim(x+w/2-1,v,3,h)
    g.fillStyle=band;g.fillRect(x-5,v+h+3,w+10,6)
    if(style===10){
      g.fillStyle='#70291e'
-     for(let k=1;k<8;k++)g.fillRect(x+w*k/8-1,v,2.3,h)
-     for(let k=1;k<9;k++)g.fillRect(x,v+h*k/9,w,2.6)
-     g.fillRect(x-5,v+h-18,w+10,21)
-     g.fillRect(x-5,v-7,w+10,8)
-     g.fillRect(x-5,v,5,h);g.fillRect(x+w,v,5,h)
+     for(let k=1;k<8;k++)trim(x+w*k/8-1,v,2.3,h)
+     for(let k=1;k<9;k++)trim(x,v+h*k/9,w,2.6)
+     trim(x-5,v+h-18,w+10,21)
+     trim(x-5,v-7,w+10,8)
+     trim(x-5,v,5,h);trim(x+w,v,5,h)
    }
    if(style===5||style===6){
      g.fillStyle=frame
-     for(const r of [.25,.75])g.fillRect(x+w*r-1.5,v,3,h)
-     g.fillRect(x,v+h*.77,w,3)
+     for(const r of [.25,.75])trim(x+w*r-1.5,v,3,h)
+     trim(x,v+h*.77,w,3)
    }
    if(style===1||style===3){
      g.fillStyle='#79554c';g.fillRect(x-6,v+h+10,w+12,5)
-     for(let k=0;k<w;k+=9)g.fillRect(x+k,v+h-10,2,22)
-     g.fillRect(x-4,v+h-11,w+8,3)
+     for(let k=0;k<w;k+=9)trim(x+k,v+h-10,2,22)
+     trim(x-4,v+h-11,w+8,3)
    }
   }
  }
@@ -156,7 +161,7 @@ export function model(d,scene){
  const terrace=snowCoating(new T.MeshLambertMaterial({map:terraceMap(),vertexColors:true,side:T.DoubleSide}),winter)
  // Submit roofs and walls of matching wings in one draw per finish. Keep
  // each roof's own triangles for floor heights and the picking index.
- const batches=new Map()
+ const batches=new Map(),limits=facadeLimits(d.buildings)
  function addSurface(geo,mat,b){
    const mesh=new T.Mesh(geo,mat)
    mesh.userData.place=b;targets.push(mesh)
@@ -175,19 +180,17 @@ export function model(d,scene){
    const treatment={brick:5,light:4,apartment:8,warm:9,colonnade:6,gallery:5,glass:7,red:3,court:10}[volume.facade]
    const style=treatment??(arena?4:hue==='grey'?2:hue==='#fff0b8'?0:hue?3:isLib?0:d.isOld?(b.name==='Library'?0:3):
      b.dorm?(d.isNew?0:1):traditional?(b.center[1]<40?3:2):highHall?0:b.kind==='office'?4:0)
-   const h=b.datum+volume.wall,rise=volume.rise
-   const wallHeight=volume.wall-volume.min
+   const eaves=b.datum+volume.wall,rise=volume.rise
    const floors=isLib?(volume.min?1:4):volume.levels
-   const floor=Math.max(wallHeight/floors,2.35)
    const color=volume.roofColor||b.roofColor
    const roof=color?new T.Color(color).getHex():traditional?0x545b60:d.isOld?0x874431:0xaaa9a1
    if(rise>0){
-     const cap=roofGeometry(volume,h,isLib)
+     const cap=roofGeometry(volume,eaves,isLib)
      const mesh=addSurface(cap,volume.roof==='dome'?glazing:cap.attributes.uv?courses:tileMat,b)
      volume.surface=roofSurface(mesh,volume,b)
    }
    if(volume.open){
-     const pavilion=volume.roof==='tiered'
+     const h=eaves,pavilion=volume.roof==='tiered'
      for(const {x,z,r,a} of b.posts){
        const y=d.ground(x,z),w=2*r
        box(x,(h+y)/2,z,w,h-y,w,pavilion?0x9a3729:0xdcdedb,a)
@@ -204,11 +207,15 @@ export function model(d,scene){
      }
      return
    }
-   if(wallHeight<=.01)return
+   if(volume.wall-volume.min<=.01)return
    const wall=[],uv=[]
    const courts=volume.courts||[]
    for(const ring of [p,...courts]){
+     const tops=limits.get(ring)
      for(let i=0;i<ring.length;i++){
+       const top=tops?.[i]??volume.wall,wallHeight=top-volume.min
+       if(wallHeight<=.01)continue
+       const h=b.datum+top,floor=Math.max(wallHeight/floors,2.35)
        const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length],len=Math.hypot(u-x,v-z)
        if(len<.02)continue
        const a=Math.atan2(v-z,u-x),mx=(u+x)/2,mz=(z+v)/2
@@ -318,11 +325,13 @@ export function model(d,scene){
        }
      }
    }
-   const geo=new T.BufferGeometry()
-   geo.setAttribute('position',new T.Float32BufferAttribute(wall,3))
-   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals()
-   addSurface(geo,wallMaterial(style,hue||(b.dorm&&d.isNew?'#e0ded3':null)),b)
-   if(!rise)addSurface(flatRoof(volume,h,roof),terrace,b)
+   if(wall.length){
+     const geo=new T.BufferGeometry()
+     geo.setAttribute('position',new T.Float32BufferAttribute(wall,3))
+     geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals()
+     addSurface(geo,wallMaterial(style,hue||(b.dorm&&d.isNew?'#e0ded3':null)),b)
+   }
+   if(!rise)addSurface(flatRoof(volume,eaves,roof,limits),terrace,b)
  }
  for(const b of d.buildings){
    if(b.boya){addSurface(boyaGeometry(b),courses,b);continue}

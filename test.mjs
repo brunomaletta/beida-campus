@@ -1,5 +1,5 @@
 import {roofGeometry,flatRoof} from './src/roofs.js'
-import {roofFrame} from './src/architecture.js'
+import {facadeLimits,roofFrame} from './src/architecture.js'
 import { build } from 'esbuild'
 import assert from 'node:assert/strict'
 import {beijing,clockText,sunAt} from './src/clock.js'
@@ -48,6 +48,29 @@ for (const campus of ['yanyuan','new','200']) {
  assert.equal(d.buildings.length,d.isMain?237:old?25:54)
  assert.equal(d.buildings.filter(b=>b.levels).length,d.isMain?191:old?0:15)
  const building=id=>d.buildings.find(b=>b.id===id)
+ const limits=facadeLimits(d.buildings)
+ if(d.isMain){
+   // Henry House owns both long faces. Keep the flanking walls of the
+   // lower outline, but remove its windows and parapets across the house.
+   const base=building(1086578220).solids[0],henry=building(1086578221).solids[0]
+   assert.deepEqual(base.poly.map((_,i)=>limits.get(base.poly)?.[i]??base.wall),
+     [8.75,0,8.75,8.75,8.75,0,8.75,8.75])
+   assert.ok(!limits.has(henry.poly))
+   const terrace=flatRoof(base,base.wall,0x888888,limits)
+   const positions=terrace.attributes.position
+   for(let i=0;i<positions.count;i++){
+     if(positions.getY(i)>base.wall+.01)assert.ok(positions.getX(i)<79||positions.getX(i)>95)
+   }
+   terrace.dispose()
+   // An elevated wing leaves two floors visible below its 7 m base.
+   const school=building(240832232)
+   assert.equal(limits.get(school.solids[0].poly)[8],school.parts[0].min)
+   // Courtyards were mapped in opposite winding orders on the two outlines.
+   for(const ring of building(14962080).solids[0].courts)assert.deepEqual(limits.get(ring),[0,0,0,0])
+   // Adjacent halls share a party wall, not a common exterior.
+   for(const id of [240825555,240825556])assert.ok(!limits.has(building(id).solids[0].poly))
+   assert.deepEqual(facadeLimits([...d.buildings].reverse()),limits)
+ }else assert.equal(limits.size,0)
  assert.equal(new Set(d.buildings.map(b=>b.id)).size,d.buildings.length)
  const parts=d.buildings.flatMap(b=>b.parts)
  assert.equal(parts.length,d.isMain?112:0)
@@ -77,7 +100,7 @@ for (const campus of ['yanyuan','new','200']) {
      }
      const frame=roofFrame(v.poly)
      assert.ok(frame.w>=frame.d&&frame.d>0,b.name)
-     const roof=v.rise?roofGeometry(v,v.wall,b.yanyuanLibrary):flatRoof(v,v.wall,0x888888)
+     const roof=v.rise?roofGeometry(v,v.wall,b.yanyuanLibrary):flatRoof(v,v.wall,0x888888,limits)
      assert.ok(roof.attributes.position.count>=3,b.name)
      const fields=['position','normal','color']
      if(!v.rise||!['canopy','arch','glass','arena'].includes(v.roof))fields.push('uv')
