@@ -102,6 +102,9 @@ input[type=checkbox]{width:18px;height:18px;cursor:pointer}
 #dialog article>button{margin:17px auto 0;color:var(--red)}
 #load{background:#f6f4ee;display:grid;place-content:center;justify-items:center;gap:16px;z-index:12;text-align:center}
 #load div{width:32px;height:32px;border:3px solid #d8c6bc;border-top-color:var(--red);border-radius:50%;animation:spin 1s linear infinite}
+#load b{max-width:min(360px,88vw);line-height:1.6}
+#load button{background:var(--red);padding:11px 20px;color:white;border-radius:11px}
+#load button:hover{background:#872326}
 @keyframes spin{to{transform:rotate(360deg)}}
 #pad,#altitude{display:none}
 @media(max-width:960px){

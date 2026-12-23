@@ -48,7 +48,8 @@ function field(g,s){
  g.restore()
 }
 export function makeGround(d,scene){
- const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{alpha:false})
+ // Prefer CPU-backed canvases for the static textures we draw once and upload to WebGL.
+ const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
  const N=4096,S=d.size,rand=seeded(842)
  canvas.width=canvas.height=N
  g.translate(N/2,N/2);g.scale(N/S,N/S);g.lineCap=g.lineJoin='round'
@@ -142,7 +143,7 @@ export function makeGround(d,scene){
  detail.generateMipmaps=true;detail.minFilter=T.LinearMipmapLinearFilter;detail.needsUpdate=true
  // The red channel carries snow cover, green marks ice. Paths and bridges
  // are plowed after every surface, leaving their layout legible in winter.
- const cover=document.createElement('canvas'),m=cover.getContext('2d',{alpha:false})
+ const cover=document.createElement('canvas'),m=cover.getContext('2d',{alpha:false,willReadFrequently:true})
  cover.width=cover.height=2048;m.translate(1024,1024);m.scale(2048/S,2048/S)
  m.fillStyle='#ff0000';m.fillRect(-S/2,-S/2,S,S)
  for(const s of d.surfaces){

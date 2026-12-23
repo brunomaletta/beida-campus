@@ -741,6 +741,18 @@ function loop(t){
  }
  requestAnimationFrame(loop)
 }
+function startupFailed(err){
+ console.error(err)
+ const message=document.createElement('b'),retry=document.createElement('button')
+ message.setAttribute('role','alert')
+ message.textContent=renderer
+   ?'Could not open the campus. If this keeps happening, try another browser.'
+   :'Could not start the 3D viewer. Check that your browser supports WebGL 2.'
+ retry.textContent='Try again'
+ retry.onclick=()=>location.reload()
+ $('load').replaceChildren(message,retry)
+ $('load').hidden=false
+}
 try{
  renderer=new T.WebGLRenderer({canvas:world,antialias:true,alpha:false,powerPreference:'high-performance'})
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))
@@ -757,7 +769,8 @@ try{
  else if(params.get('place')==='library')walkTo(data.buildings.find(b=>b.name==='Library'))
  else if(data.isMain&&params.get('place')==='boya')walkTo(data.buildings.find(b=>b.boya))
  else if(requestedBuilding&&!params.has('view'))pick(requestedBuilding)
- requestAnimationFrame(loop)
-}catch(err){
- console.error(err);$('load').textContent='Could not start the 3D viewer. Enable WebGL 2 in your browser and reload.'
-}
+ // The first frame runs after the synchronous startup handler has returned.
+ requestAnimationFrame(t=>{
+   try{loop(t)}catch(err){startupFailed(err)}
+ })
+}catch(err){startupFailed(err)}

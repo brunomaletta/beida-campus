@@ -163,7 +163,7 @@ export function campusMap(d){
  // Render the locator once. The full map always draws at the current scale.
  const mini=document.createElement('canvas')
  mini.width=mini.height=1600
- draw(mini.getContext('2d'),0,0,mini.width/d.size,mini.width,mini.height)
+ draw(mini.getContext('2d',{willReadFrequently:true}),0,0,mini.width/d.size,mini.width,mini.height)
  return {frame,mini,draw,names}
 }
 

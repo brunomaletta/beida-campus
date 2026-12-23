@@ -13,9 +13,9 @@ import {seeded,distance,inside,along} from './geography.js'
 import {makeGround} from './ground.js'
 
 function facade(style,hue){
- const c=document.createElement('canvas'),g=c.getContext('2d')
+ const c=document.createElement('canvas'),g=c.getContext('2d',{willReadFrequently:true})
  c.width=1024;c.height=512
- const lights=c.cloneNode(),mask=lights.getContext('2d'),lit=seeded(7838+style*203)
+ const lights=c.cloneNode(),mask=lights.getContext('2d',{willReadFrequently:true}),lit=seeded(7838+style*203)
  mask.fillStyle='#000';mask.fillRect(0,0,1024,512)
  const [stone,band,frame,glass]=[
   ['#e3d7bd','#f6eed7','#e1dbc6','#416177'],
@@ -112,7 +112,7 @@ function batch(scene,geo,mat,shadows=true){
 }
 function paintLabel(scene,name,x,y,z,width,angle,background='#973d2b',ink='#fff1cb'){
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=80
- const g=canvas.getContext('2d')
+ const g=canvas.getContext('2d',{willReadFrequently:true})
  g.fillStyle=background;g.fillRect(0,0,512,80)
  g.font='bold 42px sans-serif';g.fillStyle=ink;g.textAlign='center';g.textBaseline='middle'
  g.fillText(name,256,41,476)
